@@ -1,0 +1,35 @@
+# Monorepo root
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Root env files
+.env
+.env.*
+!.env.example
+
+# Frontend
+client/node_modules/
+client/dist/
+client/dist-ssr/
+client/.env
+client/.env.*
+!client/.env.example
+
+# Backend
+server/vendor/
+server/node_modules/
+server/public/build/
+server/public/hot
+server/storage/logs/*.log
+server/storage/framework/cache/data/*
+server/storage/framework/sessions/*
+server/storage/framework/testing/*
+server/storage/framework/views/*
+server/.env
+server/.env.*
+!server/.env.example
+
+# Editor directories and files
+documents/
