@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * @method static User create(array $attributes = [])
+ * @method static User|null find($id)
+ * @method static \Illuminate\Database\Eloquent\Collection all()
+ * @method User load(...$relations)
+ * @method void update(array $attributes = [])
+ * @method void delete()
+ * @method \Illuminate\Database\Eloquent\Relations\HasMany hasMany(string $related, ?string $foreignKey = null)
+ * @property int $id
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
