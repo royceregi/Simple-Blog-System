@@ -3,7 +3,18 @@ import { createBrowserRouter } from "react-router-dom";
 import { DashboardLayout } from "@/layouts/dashboard-layout";
 import { PublicLayout } from "@/layouts/public-layout";
 import { AdminDashboardPage } from "@/pages/admin-dashboard-page";
-import { AdminSectionPage } from "@/pages/admin-section-page";
+import { AdminPostFormPage } from "@/pages/admin-post-form-page";
+import { AdminPostsPage } from "@/pages/admin-posts-page";
+import {
+  AdminCategoriesPage,
+  AdminCategoryFormPage,
+  AdminCommentFormPage,
+  AdminCommentsPage,
+  AdminLikeFormPage,
+  AdminLikesPage,
+  AdminTagFormPage,
+  AdminTagsPage,
+} from "@/pages/admin-resource-pages";
 import { ArchivePage } from "@/pages/archive-page";
 import { BlogIndexPage } from "@/pages/blog-index-page";
 import { HomePage } from "@/pages/home-page";
@@ -48,56 +59,24 @@ export const appRouter = createBrowserRouter([
     element: <DashboardLayout />,
     children: [
       { index: true, element: <AdminDashboardPage /> },
+      { path: "posts", element: <AdminPostsPage /> },
+      { path: "posts/new", element: <AdminPostFormPage /> },
+      { path: "posts/:postId/edit", element: <AdminPostFormPage /> },
+      { path: "categories", element: <AdminCategoriesPage /> },
+      { path: "categories/new", element: <AdminCategoryFormPage /> },
       {
-        path: "posts",
-        element: (
-          <AdminSectionPage
-            entityLabel="Posts"
-            title="Posts management"
-            description="Create, edit, and moderate blog posts from a structured admin list view."
-          />
-        ),
+        path: "categories/:categoryId/edit",
+        element: <AdminCategoryFormPage />,
       },
-      {
-        path: "categories",
-        element: (
-          <AdminSectionPage
-            entityLabel="Categories"
-            title="Categories management"
-            description="Organize the blog taxonomy and keep the navigation clean."
-          />
-        ),
-      },
-      {
-        path: "tags",
-        element: (
-          <AdminSectionPage
-            entityLabel="Tags"
-            title="Tags management"
-            description="Track reusable labels and prepare for filtering and search later."
-          />
-        ),
-      },
-      {
-        path: "comments",
-        element: (
-          <AdminSectionPage
-            entityLabel="Comments"
-            title="Comments moderation"
-            description="Review discussion activity and prepare moderation actions."
-          />
-        ),
-      },
-      {
-        path: "likes",
-        element: (
-          <AdminSectionPage
-            entityLabel="Likes"
-            title="Likes overview"
-            description="Track engagement signals and surface the content that resonates most."
-          />
-        ),
-      },
+      { path: "tags", element: <AdminTagsPage /> },
+      { path: "tags/new", element: <AdminTagFormPage /> },
+      { path: "tags/:tagId/edit", element: <AdminTagFormPage /> },
+      { path: "comments", element: <AdminCommentsPage /> },
+      { path: "comments/new", element: <AdminCommentFormPage /> },
+      { path: "comments/:commentId/edit", element: <AdminCommentFormPage /> },
+      { path: "likes", element: <AdminLikesPage /> },
+      { path: "likes/new", element: <AdminLikeFormPage /> },
+      { path: "likes/:likeId/edit", element: <AdminLikeFormPage /> },
     ],
   },
   { path: "*", element: <NotFoundPage /> },

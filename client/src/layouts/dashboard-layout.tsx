@@ -85,7 +85,7 @@ export function DashboardLayout() {
           <div className="mt-auto rounded-3xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Next workstream</p>
             <p className="mt-1">
-              Phase 3 will connect real blog data and public page layouts.
+              Phase 4 is now ready to expand into the remaining CRUD screens.
             </p>
           </div>
         </div>

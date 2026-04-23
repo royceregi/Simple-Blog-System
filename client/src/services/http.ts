@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = Omit<RequestInit, "body"> & {
-  body?: BodyInit | Record<string, unknown> | null;
+  body?: BodyInit | object | null;
 };
 
 function buildUrl(path: string) {
@@ -45,7 +45,7 @@ export async function request<T>(
   const response = await fetch(buildUrl(path), {
     ...options,
     headers,
-    body: isJsonBody ? JSON.stringify(body) : body,
+    body: isJsonBody ? JSON.stringify(body as object) : body,
   });
 
   const responseText = await response.text();

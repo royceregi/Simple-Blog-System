@@ -30,6 +30,54 @@ export interface ApiComment {
   user?: ApiUser;
 }
 
+export interface CreateCategoryInput {
+  name: string;
+}
+
+export type UpdateCategoryInput = CreateCategoryInput;
+
+export interface CreateTagInput {
+  name: string;
+}
+
+export type UpdateTagInput = CreateTagInput;
+
+export interface CreateCommentInput {
+  content: string;
+  user_id: number;
+  post_id: number;
+}
+
+export interface UpdateCommentInput {
+  content: string;
+}
+
+export interface CreateLikeInput {
+  user_id: number;
+  post_id: number;
+}
+
+export interface UpdateLikeInput {
+  user_id: number;
+  post_id: number;
+}
+
+export interface CreatePostInput {
+  title: string;
+  content: string;
+  status: "draft" | "published";
+  user_id: number;
+  category_id: number;
+}
+
+export interface UpdatePostInput {
+  title?: string;
+  content?: string;
+  status?: "draft" | "published";
+  user_id?: number;
+  category_id?: number;
+}
+
 export interface ApiLike {
   id: number;
   user_id: number;
@@ -37,6 +85,14 @@ export interface ApiLike {
   created_at?: string;
   updated_at?: string;
   user?: ApiUser;
+}
+
+export interface BlogLikeSummary {
+  id: number;
+  userId: number;
+  postId: number;
+  createdAt: string;
+  description: string;
 }
 
 export interface ApiPost {
@@ -70,6 +126,9 @@ export interface BlogPostDetail extends BlogPostSummary {
   content: string;
   commentCount: number;
   likeCount: number;
+  status?: string;
+  categoryId?: number;
+  userId?: number;
 }
 
 export interface BlogCategorySummary {
@@ -143,6 +202,9 @@ function mapDetail(post: ApiPost): BlogPostDetail {
     content: post.content,
     commentCount: post.comments?.length ?? 0,
     likeCount: post.likes?.length ?? 0,
+    status: post.status,
+    categoryId: post.category_id,
+    userId: post.user_id,
   };
 }
 
@@ -180,6 +242,9 @@ function mapComment(comment: ApiComment): BlogCommentSummary {
 }
 
 export const blogApi = {
+  getPostRecords: async () => {
+    return request<ApiPost[]>("/posts");
+  },
   getPosts: async () => {
     const posts = await request<ApiPost[]>("/posts");
 
@@ -198,6 +263,26 @@ export const blogApi = {
 
     return mapDetail(post);
   },
+  getPostRecord: async (identifier: string | number) => {
+    return request<ApiPost>(`/posts/${identifier}`);
+  },
+  createPost: async (input: CreatePostInput) => {
+    return request<ApiPost>("/posts", {
+      method: "POST",
+      body: input,
+    });
+  },
+  updatePost: async (identifier: string | number, input: UpdatePostInput) => {
+    return request<ApiPost>(`/posts/${identifier}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+  deletePost: async (identifier: string | number) => {
+    return request<void>(`/posts/${identifier}`, {
+      method: "DELETE",
+    });
+  },
   getCategories: async () => {
     const [categories, posts] = await Promise.all([
       request<ApiCategory[]>("/categories"),
@@ -205,6 +290,32 @@ export const blogApi = {
     ]);
 
     return categories.map((category) => mapCategory(category, posts));
+  },
+  getCategoryRecords: async () => {
+    return request<ApiCategory[]>("/categories");
+  },
+  getCategoryRecord: async (identifier: string | number) => {
+    return request<ApiCategory>(`/categories/${identifier}`);
+  },
+  createCategory: async (input: CreateCategoryInput) => {
+    return request<ApiCategory>("/categories", {
+      method: "POST",
+      body: input,
+    });
+  },
+  updateCategory: async (
+    identifier: string | number,
+    input: UpdateCategoryInput,
+  ) => {
+    return request<ApiCategory>(`/categories/${identifier}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+  deleteCategory: async (identifier: string | number) => {
+    return request<void>(`/categories/${identifier}`, {
+      method: "DELETE",
+    });
   },
   getTags: async () => {
     const [tags, posts] = await Promise.all([
@@ -214,10 +325,93 @@ export const blogApi = {
 
     return tags.map((tag) => mapTag(tag, posts));
   },
+  getTagRecords: async () => {
+    return request<ApiTag[]>("/tags");
+  },
+  getTagRecord: async (identifier: string | number) => {
+    return request<ApiTag>(`/tags/${identifier}`);
+  },
+  createTag: async (input: CreateTagInput) => {
+    return request<ApiTag>("/tags", {
+      method: "POST",
+      body: input,
+    });
+  },
+  updateTag: async (identifier: string | number, input: UpdateTagInput) => {
+    return request<ApiTag>(`/tags/${identifier}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+  deleteTag: async (identifier: string | number) => {
+    return request<void>(`/tags/${identifier}`, {
+      method: "DELETE",
+    });
+  },
   getComments: async () => {
     const comments = await request<ApiComment[]>("/comments");
 
     return comments.map(mapComment);
+  },
+  getCommentRecords: async () => {
+    return request<ApiComment[]>("/comments");
+  },
+  getCommentRecord: async (identifier: string | number) => {
+    return request<ApiComment>(`/comments/${identifier}`);
+  },
+  createComment: async (input: CreateCommentInput) => {
+    return request<ApiComment>("/comments", {
+      method: "POST",
+      body: input,
+    });
+  },
+  updateComment: async (
+    identifier: string | number,
+    input: UpdateCommentInput,
+  ) => {
+    return request<ApiComment>(`/comments/${identifier}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+  deleteComment: async (identifier: string | number) => {
+    return request<void>(`/comments/${identifier}`, {
+      method: "DELETE",
+    });
+  },
+  getLikeRecords: async () => {
+    return request<ApiLike[]>("/likes");
+  },
+  getLikeRecord: async (identifier: string | number) => {
+    return request<ApiLike>(`/likes/${identifier}`);
+  },
+  getLikes: async (): Promise<BlogLikeSummary[]> => {
+    const likes = await request<ApiLike[]>("/likes");
+
+    return likes.map((like) => ({
+      id: like.id,
+      userId: like.user_id,
+      postId: like.post_id,
+      createdAt: like.created_at ?? new Date().toISOString(),
+      description: `User ${like.user_id} liked post ${like.post_id}.`,
+    }));
+  },
+  createLike: async (input: CreateLikeInput) => {
+    return request<ApiLike>("/likes", {
+      method: "POST",
+      body: input,
+    });
+  },
+  updateLike: async (identifier: string | number, input: UpdateLikeInput) => {
+    return request<ApiLike>(`/likes/${identifier}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+  deleteLike: async (identifier: string | number) => {
+    return request<void>(`/likes/${identifier}`, {
+      method: "DELETE",
+    });
   },
   getFeed: async (): Promise<BlogFeedResponse> => {
     const [posts, categories, tags, comments] = await Promise.all([

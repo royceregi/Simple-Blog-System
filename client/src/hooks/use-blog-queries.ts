@@ -23,6 +23,13 @@ export function usePosts() {
   });
 }
 
+export function useAdminPosts() {
+  return useQuery({
+    queryKey: ["admin-posts"],
+    queryFn: blogApi.getPostRecords,
+  });
+}
+
 export function usePost(postId: number | string) {
   return useQuery({
     queryKey: ["post", postId],
