@@ -6,8 +6,10 @@ use App\Http\Controllers\LikeController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\TagController;
 
-Route::apiResource('categories', CategoryController::class);
-Route::apiResource('tags', TagController::class);
-Route::apiResource('posts', PostController::class);
-Route::apiResource('comments', CommentController::class);
-Route::apiResource('likes', LikeController::class);
+Route::middleware('auth')->group(function () {
+  Route::apiResource('categories', CategoryController::class);
+  Route::apiResource('tags', TagController::class);
+  Route::apiResource('posts', PostController::class);
+  Route::apiResource('comments', CommentController::class);
+  Route::apiResource('likes', LikeController::class);
+});

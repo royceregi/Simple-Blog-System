@@ -1,8 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
   Filter,
   Plus,
   Save,
@@ -50,7 +56,11 @@ import {
   useAdminTagRecord,
   useAdminTags,
 } from "@/hooks/use-admin-resource-queries";
-import { ApiError } from "@/services/http";
+import {
+  ApiError,
+  getApiErrorDetails,
+  getApiErrorMessage,
+} from "@/services/http";
 
 type ResourceRow = {
   id: number;
@@ -59,6 +69,18 @@ type ResourceRow = {
   status: string;
   metric?: string;
 };
+
+type FeedbackTone = "success" | "error" | "info";
+
+type FeedbackMessage = {
+  tone: FeedbackTone;
+  message: string;
+  details?: string[];
+};
+
+type SortField = "name" | "detail" | "status" | "metric";
+
+type SortDirection = "asc" | "desc";
 
 function formatDate(value?: string) {
   if (!value) {
@@ -82,6 +104,161 @@ function renderStatusBadge(status: string) {
   }
 
   return "secondary" as const;
+}
+
+function compareValue(a: string, b: string) {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
+function getSortIcon(direction: SortDirection | null) {
+  if (direction === "asc") {
+    return ArrowUp;
+  }
+
+  if (direction === "desc") {
+    return ArrowDown;
+  }
+
+  return ArrowUpDown;
+}
+
+function getFeedbackStyles(tone: FeedbackTone) {
+  if (tone === "success") {
+    return {
+      wrapper:
+        "border-emerald-500/20 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100",
+      icon: "text-emerald-600 dark:text-emerald-400",
+    };
+  }
+
+  if (tone === "error") {
+    return {
+      wrapper: "border-destructive/20 bg-destructive/10 text-destructive",
+      icon: "text-destructive",
+    };
+  }
+
+  return {
+    wrapper: "border-border bg-muted/40 text-foreground",
+    icon: "text-primary",
+  };
+}
+
+function FeedbackBanner({ message }: { message: FeedbackMessage }) {
+  const styles = getFeedbackStyles(message.tone);
+  const Icon = message.tone === "error" ? CircleAlert : CheckCircle2;
+
+  return (
+    <div
+      className={`flex items-center gap-3 rounded-3xl border px-5 py-4 text-sm ${styles.wrapper}`}
+    >
+      <Icon className={`h-4 w-4 shrink-0 ${styles.icon}`} />
+      <div className="space-y-1">
+        <p>{message.message}</p>
+        {message.details && message.details.length > 0 ? (
+          <ul className="list-disc space-y-1 pl-5 text-xs opacity-90">
+            {message.details.map((detail) => (
+              <li key={detail}>{detail}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function getErrorFeedback(error: unknown, fallbackMessage: string) {
+  if (error instanceof ApiError) {
+    const details = getApiErrorDetails(error.payload);
+
+    return {
+      tone: "error" as const,
+      message:
+        error.status === 422 && details.length > 0
+          ? "Validation failed. Review the details below."
+          : getApiErrorMessage(error, fallbackMessage),
+      details,
+    };
+  }
+
+  if (error instanceof Error) {
+    return { tone: "error" as const, message: error.message };
+  }
+
+  return { tone: "error" as const, message: fallbackMessage };
+}
+
+function DeleteConfirmationDialog({
+  row,
+  open,
+  loading,
+  onCancel,
+  onConfirm,
+}: {
+  row: ResourceRow | null;
+  open: boolean;
+  loading: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCancel();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onCancel]);
+
+  if (!open || !row) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
+      <button
+        aria-label="Close delete confirmation dialog"
+        className="absolute inset-0 cursor-default"
+        type="button"
+        onClick={onCancel}
+      />
+      <div
+        aria-labelledby="delete-dialog-title"
+        aria-modal="true"
+        className="relative z-10 w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-soft"
+        role="dialog"
+      >
+        <div className="space-y-3">
+          <Badge variant="warning" className="w-fit">
+            Destructive action
+          </Badge>
+          <h3 id="delete-dialog-title" className="text-2xl font-semibold">
+            Delete {row.name}?
+          </h3>
+          <p className="text-sm leading-6 text-muted-foreground">
+            This action cannot be undone. The record will be removed from the
+            live admin list and deleted from the API.
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+          <Button variant="outline" onClick={onCancel} disabled={loading}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={onConfirm} disabled={loading}>
+            {loading ? "Deleting..." : "Delete"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function ResourceListShell({
@@ -108,45 +285,110 @@ function ResourceListShell({
   onEditHref: (row: ResourceRow) => string;
 }) {
   const [query, setQuery] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(notice ?? null);
+  const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortField, setSortField] = useState<SortField>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [currentPage, setCurrentPage] = useState(1);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ResourceRow | null>(null);
 
-  useEffect(() => {
-    if (notice) {
-      setFeedback(notice);
-    }
-  }, [notice]);
+  const noticeFeedback = notice
+    ? { tone: "success" as const, message: notice }
+    : null;
+
+  const availableStatuses = useMemo(
+    () => Array.from(new Set(rows.map((row) => row.status))).sort(compareValue),
+    [rows],
+  );
 
   const visibleRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    return rows.filter((row) => {
-      if (normalizedQuery.length === 0) {
-        return true;
-      }
+    return rows
+      .filter((row) => {
+        if (statusFilter !== "all" && row.status !== statusFilter) {
+          return false;
+        }
 
-      return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ""}`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [query, rows]);
+        if (normalizedQuery.length === 0) {
+          return true;
+        }
+
+        return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ""}`
+          .toLowerCase()
+          .includes(normalizedQuery);
+      })
+      .sort((left, right) => {
+        const leftValue = String(left[sortField] ?? "");
+        const rightValue = String(right[sortField] ?? "");
+        const comparison = compareValue(leftValue, rightValue);
+
+        return sortDirection === "asc" ? comparison : -comparison;
+      });
+  }, [query, rows, sortDirection, sortField, statusFilter]);
+
+  const pageSize = 5;
+  const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedRows = visibleRows.slice(
+    (safeCurrentPage - 1) * pageSize,
+    safeCurrentPage * pageSize,
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, rows, sortDirection, sortField, statusFilter]);
+
+  const SortHeader = ({
+    field,
+    label,
+  }: {
+    field: SortField;
+    label: string;
+  }) => {
+    const active = sortField === field;
+    const Icon = getSortIcon(active ? sortDirection : null);
+
+    return (
+      <button
+        className="inline-flex items-center gap-2 font-medium transition-colors hover:text-foreground"
+        type="button"
+        onClick={() => {
+          if (active) {
+            setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+            return;
+          }
+
+          setSortField(field);
+          setSortDirection("asc");
+        }}
+      >
+        {label}
+        <Icon className="h-3.5 w-3.5" />
+      </button>
+    );
+  };
 
   const handleDelete = async (row: ResourceRow) => {
-    const shouldDelete = window.confirm(
-      `Delete ${row.name}? This action cannot be undone.`,
-    );
-
-    if (!shouldDelete) {
-      return;
-    }
-
     setDeletingId(row.id);
 
     try {
       await onDelete(row);
-      setFeedback(`${row.name} was deleted successfully.`);
+      setFeedback({
+        tone: "success",
+        message: `${row.name} was deleted successfully.`,
+      });
+    } catch (submissionError) {
+      setFeedback(
+        getErrorFeedback(
+          submissionError,
+          `Failed to delete ${row.name}. Please try again.`,
+        ),
+      );
     } finally {
       setDeletingId(null);
+      setPendingDelete(null);
     }
   };
 
@@ -209,11 +451,9 @@ function ResourceListShell({
       </section>
 
       {feedback ? (
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardContent className="p-6 text-sm text-foreground">
-            {feedback}
-          </CardContent>
-        </Card>
+        <FeedbackBanner message={feedback} />
+      ) : noticeFeedback ? (
+        <FeedbackBanner message={noticeFeedback} />
       ) : null}
 
       {error ? (
@@ -235,14 +475,32 @@ function ResourceListShell({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="relative max-w-2xl">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-11"
-              placeholder={`Search ${entityLabel.toLowerCase()}...`}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+          <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="pl-11"
+                placeholder={`Search ${entityLabel.toLowerCase()}...`}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-border bg-background px-4 py-2.5">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <select
+                className="w-full bg-transparent text-sm outline-none"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="all">All statuses</option>
+                {availableStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {loading ? (
@@ -255,15 +513,23 @@ function ResourceListShell({
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Details</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Metric</th>
+                  <th className="px-4 py-3 font-medium">
+                    <SortHeader field="name" label="Name" />
+                  </th>
+                  <th className="px-4 py-3 font-medium">
+                    <SortHeader field="detail" label="Details" />
+                  </th>
+                  <th className="px-4 py-3 font-medium">
+                    <SortHeader field="status" label="Status" />
+                  </th>
+                  <th className="px-4 py-3 font-medium">
+                    <SortHeader field="metric" label="Metric" />
+                  </th>
                   <th className="px-4 py-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {visibleRows.map((row) => (
+                {paginatedRows.map((row) => (
                   <tr
                     key={row.id}
                     className="align-top transition-colors hover:bg-muted/30"
@@ -292,7 +558,7 @@ function ResourceListShell({
                           size="sm"
                           className="text-destructive hover:text-destructive"
                           disabled={deletingId === row.id}
-                          onClick={() => handleDelete(row)}
+                          onClick={() => setPendingDelete(row)}
                         >
                           <Trash2 className="h-4 w-4" />
                           Delete
@@ -310,6 +576,61 @@ function ResourceListShell({
               No {entityLabel.toLowerCase()} match the current search.
             </div>
           ) : null}
+
+          {visibleRows.length > 0 ? (
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing{" "}
+                {Math.min(
+                  visibleRows.length,
+                  (safeCurrentPage - 1) * pageSize + 1,
+                )}
+                -{Math.min(safeCurrentPage * pageSize, visibleRows.length)} of{" "}
+                {visibleRows.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeCurrentPage === 1}
+                  onClick={() =>
+                    setCurrentPage((current) => Math.max(1, current - 1))
+                  }
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Prev
+                </Button>
+                <span className="px-2 text-sm text-muted-foreground">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeCurrentPage === totalPages}
+                  onClick={() =>
+                    setCurrentPage((current) =>
+                      Math.min(totalPages, current + 1),
+                    )
+                  }
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <DeleteConfirmationDialog
+            row={pendingDelete}
+            open={Boolean(pendingDelete)}
+            loading={pendingDelete ? deletingId === pendingDelete.id : false}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={() => {
+              if (pendingDelete) {
+                void handleDelete(pendingDelete);
+              }
+            }}
+          />
         </CardContent>
       </Card>
     </div>
@@ -352,17 +673,14 @@ function ResourceFormShell({
   }) => React.ReactNode;
 }) {
   const navigate = useNavigate();
-  const [feedback, setFeedback] = useState<string | null>(notice ?? null);
+  const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
+  const noticeFeedback = notice
+    ? { tone: "success" as const, message: notice }
+    : null;
 
   const form = useForm<Record<string, unknown>>({
     defaultValues: {},
   });
-
-  useEffect(() => {
-    if (notice) {
-      setFeedback(notice);
-    }
-  }, [notice]);
 
   const submit = form.handleSubmit(async (values) => {
     try {
@@ -370,11 +688,14 @@ function ResourceFormShell({
       navigate(backHref, { state: { notice: defaultNotice } });
     } catch (submissionError) {
       if (submissionError instanceof ApiError) {
-        setFeedback(submissionError.message);
+        setFeedback({ tone: "error", message: submissionError.message });
         return;
       }
 
-      throw submissionError;
+      setFeedback({
+        tone: "error",
+        message: `Failed to save ${entityLabel.toLowerCase()}. Please try again.`,
+      });
     }
   });
 
@@ -427,19 +748,18 @@ function ResourceFormShell({
       </section>
 
       {feedback ? (
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardContent className="p-6 text-sm text-foreground">
-            {feedback}
-          </CardContent>
-        </Card>
+        <FeedbackBanner message={feedback} />
+      ) : noticeFeedback ? (
+        <FeedbackBanner message={noticeFeedback} />
       ) : null}
 
       {error ? (
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardContent className="p-6 text-sm text-destructive">
-            {error.message}
-          </CardContent>
-        </Card>
+        <FeedbackBanner
+          message={getErrorFeedback(
+            error,
+            `Failed to load ${entityLabel.toLowerCase()}. Please try again.`,
+          )}
+        />
       ) : null}
 
       <Card className="border-border/70 bg-card/90 shadow-soft">
@@ -463,9 +783,13 @@ function ResourceFormShell({
                 >,
               })}
               <div className="flex flex-wrap items-center gap-3">
-                <Button className="gap-2" type="submit">
+                <Button
+                  className="gap-2"
+                  type="submit"
+                  disabled={form.formState.isSubmitting}
+                >
                   <Save className="h-4 w-4" />
-                  {submitLabel}
+                  {form.formState.isSubmitting ? "Saving..." : submitLabel}
                 </Button>
                 <Button asChild variant="outline">
                   <Link to={backHref}>Cancel</Link>

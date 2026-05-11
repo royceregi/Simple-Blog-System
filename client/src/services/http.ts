@@ -12,6 +12,65 @@ export class ApiError extends Error {
   }
 }
 
+export function getApiErrorDetails(payload: unknown) {
+  if (typeof payload !== "object" || payload === null) {
+    return [] as string[];
+  }
+
+  const possibleErrors = (payload as { errors?: unknown }).errors;
+
+  if (possibleErrors && typeof possibleErrors === "object") {
+    return Object.values(possibleErrors as Record<string, unknown>).flatMap(
+      (value) => {
+        if (Array.isArray(value)) {
+          return value.filter(
+            (item): item is string => typeof item === "string",
+          );
+        }
+
+        if (typeof value === "string") {
+          return [value];
+        }
+
+        return [] as string[];
+      },
+    );
+  }
+
+  const possibleMessage = (payload as { message?: unknown }).message;
+
+  if (typeof possibleMessage === "string" && possibleMessage.length > 0) {
+    return [possibleMessage];
+  }
+
+  return [] as string[];
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ApiError) {
+    const details = getApiErrorDetails(error.payload);
+
+    if (details.length > 0) {
+      return details[0];
+    }
+
+    if (
+      error.message &&
+      error.message !== `Request failed with status ${error.status}`
+    ) {
+      return error.message;
+    }
+
+    return fallback;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: BodyInit | object | null;
 };

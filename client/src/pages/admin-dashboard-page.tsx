@@ -6,6 +6,7 @@ import {
   Files,
   MessageSquareWarning,
 } from "lucide-react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
@@ -17,25 +18,92 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  useAdminCategories,
+  useAdminComments,
+  useAdminLikes,
+  useAdminTags,
+} from "@/hooks/use-admin-resource-queries";
+import { useAdminPosts } from "@/hooks/use-blog-queries";
 
-const metrics = [
-  {
-    label: "Published posts",
-    value: "24",
-    detail: "4 scheduled drafts waiting",
-  },
-  { label: "Open comments", value: "12", detail: "3 flagged for review" },
-  { label: "Categories", value: "8", detail: "2 newly created this week" },
-  { label: "Likes tracked", value: "1.2k", detail: "Updated every 15 minutes" },
-];
-
-const tasks = [
-  "Publish the first editorial post",
-  "Review flagged comments",
-  "Prepare the categories management screen",
-];
+function formatCount(value: number) {
+  return new Intl.NumberFormat("en", { notation: "compact" }).format(value);
+}
 
 export function AdminDashboardPage() {
+  const { data: posts = [], isLoading: postsLoading } = useAdminPosts();
+  const { data: categories = [], isLoading: categoriesLoading } =
+    useAdminCategories();
+  const { data: tags = [], isLoading: tagsLoading } = useAdminTags();
+  const { data: comments = [], isLoading: commentsLoading } =
+    useAdminComments();
+  const { data: likes = [], isLoading: likesLoading } = useAdminLikes();
+
+  const isLoading =
+    postsLoading ||
+    categoriesLoading ||
+    tagsLoading ||
+    commentsLoading ||
+    likesLoading;
+
+  const metrics = useMemo(
+    () => [
+      {
+        label: "Published posts",
+        value: formatCount(
+          posts.filter((post) => post.status === "published").length,
+        ),
+        detail: `${formatCount(
+          posts.filter((post) => post.status === "draft").length,
+        )} drafts waiting`,
+      },
+      {
+        label: "Open comments",
+        value: formatCount(comments.length),
+        detail: `${formatCount(
+          comments.filter((comment) => comment.body.trim().length > 0).length,
+        )} live records loaded`,
+      },
+      {
+        label: "Categories",
+        value: formatCount(categories.length),
+        detail: `${formatCount(tags.length)} tags available`,
+      },
+      {
+        label: "Likes tracked",
+        value: formatCount(likes.length),
+        detail: "Updated from the live API",
+      },
+    ],
+    [categories.length, comments, likes.length, posts, tags.length],
+  );
+
+  const tasks = useMemo(() => {
+    const items: string[] = [];
+
+    if (posts.length === 0) {
+      items.push("Create the first published post");
+    } else if (posts.some((post) => post.status === "draft")) {
+      items.push("Review draft posts and schedule publication");
+    }
+
+    if (comments.length === 0) {
+      items.push("No comments yet, so moderation will appear here later");
+    } else {
+      items.push("Review incoming comments for moderation updates");
+    }
+
+    if (categories.length === 0 || tags.length === 0) {
+      items.push("Complete taxonomy setup for categories and tags");
+    }
+
+    if (likes.length > 0) {
+      items.push("Monitor engagement trends in the likes overview");
+    }
+
+    return items.slice(0, 3);
+  }, [categories.length, comments.length, likes.length, posts, tags.length]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -88,6 +156,11 @@ export function AdminDashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
+            {isLoading ? (
+              <div className="rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-3">
+                Loading live dashboard data...
+              </div>
+            ) : null}
             {tasks.map((task) => (
               <div
                 key={task}
