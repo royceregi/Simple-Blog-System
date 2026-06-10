@@ -91,9 +91,12 @@ export function AdminPostsPage() {
             : post.status === "draft"
               ? "Draft"
               : "Scheduled",
-        updatedAt: new Date(
-          post.updated_at ?? post.created_at ?? Date.now(),
-        ).toLocaleDateString(),
+        updatedAt:
+          post.updated_at ?? post.created_at
+            ? new Date(
+                post.updated_at ?? post.created_at ?? "",
+              ).toLocaleDateString()
+            : "Unknown",
         reads: readTimeFromContent(post.content),
         comments: post.comments?.length ?? 0,
         likes: post.likes?.length ?? 0,

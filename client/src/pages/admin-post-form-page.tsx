@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/use-auth";
 import { useCreatePost, useUpdatePost } from "@/hooks/use-blog-mutations";
 import { useCategories, usePost } from "@/hooks/use-blog-queries";
 import { ApiError } from "@/services/http";
@@ -30,10 +31,9 @@ const postFormSchema = z.object({
 
 type PostFormValues = z.infer<typeof postFormSchema>;
 
-const fallbackUserId = 1;
-
 export function AdminPostFormPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { postId } = useParams();
   const isEditing = Boolean(postId);
   const { data: post, isLoading: isPostLoading } = usePost(postId ?? "");
@@ -56,9 +56,18 @@ export function AdminPostFormPage() {
       content: "",
       status: "draft",
       categoryId: 1,
-      userId: fallbackUserId,
+      userId: user?.id ?? 0,
     },
   });
+
+  useEffect(() => {
+    if (user?.id) {
+      setValue("userId", user.id, {
+        shouldValidate: true,
+        shouldDirty: false,
+      });
+    }
+  }, [setValue, user?.id]);
 
   useEffect(() => {
     if (!isEditing) {
@@ -76,9 +85,9 @@ export function AdminPostFormPage() {
         | "draft"
         | "published",
       categoryId: post.categoryId ?? 1,
-      userId: post.userId ?? fallbackUserId,
+      userId: post.userId ?? user?.id ?? 0,
     });
-  }, [isEditing, post, reset]);
+  }, [isEditing, post, reset, user?.id]);
 
   useEffect(() => {
     if (isEditing || categories.length === 0) {

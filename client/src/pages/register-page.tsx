@@ -1,0 +1,164 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowRight, Lock, Mail, User } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate } from "react-router-dom";
+import { z } from "zod";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/use-auth";
+import { getApiErrorMessage } from "@/services/http";
+
+const registerSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters."),
+  email: z.string().email("Enter a valid email address."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
+});
+
+type RegisterFormValues = z.infer<typeof registerSchema>;
+
+export function RegisterPage() {
+  const navigate = useNavigate();
+  const { register: registerUser, isSubmitting } = useAuth();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+    },
+  });
+
+  const onSubmit = async (values: RegisterFormValues) => {
+    setErrorMessage(null);
+
+    try {
+      await registerUser(values);
+      navigate("/posts");
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, "Unable to create account."));
+    }
+  };
+
+  return (
+    <div className="mx-auto grid min-h-[calc(100vh-10rem)] max-w-5xl items-center gap-6 lg:grid-cols-[.95fr_1.05fr]">
+      <div className="space-y-4">
+        <Badge variant="soft" className="w-fit">
+          Get started
+        </Badge>
+        <h1 className="font-display text-4xl leading-tight md:text-5xl">
+          Create an account to join the blog workspace.
+        </h1>
+        <p className="max-w-xl text-base leading-7 text-muted-foreground">
+          Registration connects directly to the Laravel auth API. After signing
+          up, you can sign in and start managing content from the admin
+          dashboard.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/">
+            Already have an account? Sign in
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
+      </div>
+
+      <Card className="border-border/70 bg-card/90 shadow-soft">
+        <CardHeader>
+          <CardTitle className="text-2xl">Create account</CardTitle>
+          <CardDescription>
+            Fill in your details to register a new user.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+            {errorMessage ? (
+              <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {errorMessage}
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="name">
+                Name
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="name"
+                  className="pl-11"
+                  placeholder="Jane Doe"
+                  autoComplete="name"
+                  {...register("name")}
+                />
+              </div>
+              {errors.name ? (
+                <p className="text-sm text-destructive">{errors.name.message}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="email">
+                Email
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="email"
+                  className="pl-11"
+                  placeholder="you@example.com"
+                  type="email"
+                  autoComplete="email"
+                  {...register("email")}
+                />
+              </div>
+              {errors.email ? (
+                <p className="text-sm text-destructive">{errors.email.message}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="password">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  className="pl-11"
+                  placeholder="••••••••"
+                  type="password"
+                  autoComplete="new-password"
+                  {...register("password")}
+                />
+              </div>
+              {errors.password ? (
+                <p className="text-sm text-destructive">
+                  {errors.password.message}
+                </p>
+              ) : null}
+            </div>
+
+            <Button className="w-full" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Creating account..." : "Create account"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

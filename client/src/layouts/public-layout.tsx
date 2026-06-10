@@ -1,44 +1,76 @@
-import { ArrowRight, LayoutDashboard, Newspaper, Search } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import {
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Newspaper,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useAuth } from "@/hooks/use-auth";
 import { appEnv } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
-const navigation = [
+const publicNavigation = [
   { to: "/posts", label: "Posts" },
   { to: "/search", label: "Search" },
-  { to: "/login", label: "Login" },
+  { to: "/home", label: "Home" },
 ];
 
 export function PublicLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated, user, logout } = useAuth();
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileMenuPath === location.pathname;
+
+  useEffect(() => {
+    document.body.style.overflow = mobileNavOpen ? "hidden" : "";
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileNavOpen]);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
+
   return (
     <div className="min-h-screen text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
+          <Link
+            to={isAuthenticated ? "/posts" : "/"}
+            className="flex min-w-0 shrink-0 items-center gap-3"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft sm:h-11 sm:w-11">
               <Newspaper className="h-5 w-5" />
             </div>
-            <div>
-              <p className="font-display text-lg leading-none">
+            <div className="min-w-0">
+              <p className="truncate font-display text-base leading-none sm:text-lg">
                 {appEnv.appName}
               </p>
-              <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-                public reading experience
+              <p className="hidden truncate text-xs uppercase tracking-[0.2em] text-muted-foreground sm:block">
+                Blog & reading
               </p>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">
-            {navigation.map((item) => (
+          <nav className="ml-auto hidden items-center gap-1 md:flex">
+            {publicNavigation.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "rounded-full px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground",
+                    "rounded-full px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                     isActive && "bg-muted text-foreground",
                   )
                 }
@@ -48,23 +80,133 @@ export function PublicLayout() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
-            <Badge variant="soft" className="hidden sm:inline-flex">
-              Phase 2 shell
-            </Badge>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
+
+            {isAuthenticated ? (
+              <>
+                <Badge variant="soft" className="hidden md:inline-flex">
+                  {user?.name}
+                </Badge>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="hidden md:inline-flex"
+                >
+                  <Link to="/admin">
+                    Admin
+                    <LayoutDashboard className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden md:inline-flex"
+                  onClick={handleLogout}
+                  aria-label="Sign out"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="hidden md:inline-flex"
+                >
+                  <Link to="/register">
+                    <UserPlus className="h-4 w-4" />
+                    Register
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
+                  <Link to="/">Sign in</Link>
+                </Button>
+              </>
+            )}
+
             <Button
-              asChild
+              type="button"
               variant="outline"
-              size="sm"
-              className="hidden sm:inline-flex"
+              size="icon"
+              className="md:hidden"
+              onClick={() =>
+                setMobileMenuPath(mobileNavOpen ? null : location.pathname)
+              }
+              aria-label={mobileNavOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileNavOpen}
             >
-              <Link to="/admin">
-                Admin
-                <LayoutDashboard className="h-4 w-4" />
-              </Link>
+              {mobileNavOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
             </Button>
           </div>
         </div>
+
+        {mobileNavOpen ? (
+          <div className="border-t border-border/70 bg-background/95 md:hidden">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6">
+              <nav className="grid gap-1">
+                {publicNavigation.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        "rounded-2xl px-4 py-3 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
+
+              <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
+                <ThemeToggle showLabel className="w-full justify-center" />
+
+                {isAuthenticated ? (
+                  <>
+                    <div className="rounded-2xl border border-border/70 bg-muted/30 px-4 py-3">
+                      <p className="text-sm font-medium">{user?.name}</p>
+                      <p className="text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
+                    <Button asChild variant="outline">
+                      <Link to="/admin">
+                        Admin dashboard
+                        <LayoutDashboard className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                    <Button variant="ghost" onClick={handleLogout}>
+                      <LogOut className="h-4 w-4" />
+                      Sign out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button asChild variant="outline">
+                      <Link to="/">Sign in</Link>
+                    </Button>
+                    <Button asChild variant="soft">
+                      <Link to="/register">
+                        Create account
+                        <UserPlus className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </header>
 
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
@@ -72,25 +214,8 @@ export function PublicLayout() {
       </main>
 
       <footer className="border-t border-border/70 bg-background/70">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-10">
-          <p>
-            Built for readers first, with a separate admin surface for content
-            work.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/search">
-                <Search className="h-4 w-4" />
-                Search content
-              </Link>
-            </Button>
-            <Button asChild variant="soft" size="sm">
-              <Link to="/posts">
-                Browse posts
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:px-10">
+          <p>{appEnv.appName} · Reader experience</p>
         </div>
       </footer>
     </div>

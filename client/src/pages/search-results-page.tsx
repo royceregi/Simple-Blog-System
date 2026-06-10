@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { PostListCard } from "@/components/post-list-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,9 +77,9 @@ export function SearchResultsPage() {
         </CardContent>
       </Card>
 
-      <section className="grid gap-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {results.length === 0 ? (
-          <Card className="border-border/70 bg-card/90 shadow-soft">
+          <Card className="border-border/70 bg-card/90 shadow-soft md:col-span-2 xl:col-span-3">
             <CardHeader>
               <CardTitle className="text-2xl">No results found</CardTitle>
               <CardDescription>
@@ -87,20 +88,7 @@ export function SearchResultsPage() {
             </CardHeader>
           </Card>
         ) : (
-          results.map((item) => (
-            <Card
-              key={item.id}
-              className="border-border/70 bg-card/90 shadow-soft"
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl">{item.title}</CardTitle>
-                <CardDescription>{item.excerpt}</CardDescription>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                {item.author} · {item.category} · {item.readTime}
-              </CardContent>
-            </Card>
-          ))
+          results.map((item) => <PostListCard key={item.id} post={item} />)
         )}
       </section>
     </div>

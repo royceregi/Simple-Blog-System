@@ -1,11 +1,12 @@
 import {
+  ArrowLeft,
   CalendarDays,
   Clock3,
   MessageSquare,
   Send,
   ThumbsUp,
 } from "lucide-react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,13 +49,20 @@ export function PostDetailPage() {
   const { data: post, isLoading: isPostLoading } = usePost(resolvedPostId);
   const { data: comments = [], isLoading: isCommentsLoading } = useComments();
   const activePost = post ?? fallbackPost;
-  const postComments = comments.slice(0, 3);
+  const postComments = comments.slice(0, 6);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr]">
-      <article className="space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-8">
+      <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
+        <Link to="/posts">
+          <ArrowLeft className="h-4 w-4" />
+          Back to posts
+        </Link>
+      </Button>
+
+      <article className="space-y-8">
         <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardHeader className="space-y-4 p-8 md:p-10">
+          <CardHeader className="space-y-5 p-6 sm:p-8 lg:p-10">
             {isPostLoading ? (
               <div className="space-y-4">
                 <Skeleton className="h-6 w-28 rounded-full" />
@@ -63,16 +71,25 @@ export function PostDetailPage() {
               </div>
             ) : (
               <>
-                <Badge variant="soft" className="w-fit">
-                  Featured post
-                </Badge>
-                <CardTitle className="text-4xl leading-tight md:text-6xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="soft">{activePost.category}</Badge>
+                  {activePost.tags.map((tag) => (
+                    <Badge key={tag} variant="outline">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+
+                <CardTitle className="text-3xl leading-tight sm:text-4xl lg:text-5xl">
                   {activePost.title}
                 </CardTitle>
-                <CardDescription className="max-w-3xl text-base leading-7 text-muted-foreground md:text-lg">
+
+                <CardDescription className="max-w-none text-base leading-7 text-muted-foreground sm:text-lg">
                   {activePost.excerpt}
                 </CardDescription>
-                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+
+                <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-5 text-sm text-muted-foreground">
+                  <span>{activePost.author}</span>
                   <span className="inline-flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" />
                     {activePost.publishedAt}
@@ -93,7 +110,8 @@ export function PostDetailPage() {
               </>
             )}
           </CardHeader>
-          <CardContent className="space-y-5 px-8 pb-8 md:px-10">
+
+          <CardContent className="space-y-6 px-6 pb-8 sm:px-8 sm:pb-10 lg:px-10 lg:pb-12">
             {isPostLoading ? (
               <div className="space-y-4">
                 <Skeleton className="h-6 w-full rounded-2xl" />
@@ -101,62 +119,14 @@ export function PostDetailPage() {
                 <Skeleton className="h-28 w-full rounded-3xl" />
               </div>
             ) : (
-              <>
-                <p className="leading-8 text-muted-foreground">
-                  {activePost.content}
-                </p>
-                <div className="rounded-3xl border border-border bg-muted/40 p-6 text-sm text-muted-foreground">
+              <div className="space-y-6 text-base leading-8 text-foreground/90 sm:text-lg sm:leading-9">
+                <p>{activePost.content}</p>
+                <div className="rounded-3xl border border-border bg-muted/30 p-6 text-sm leading-7 text-muted-foreground sm:p-8">
                   Supporting media, callouts, and inline code blocks can be
                   introduced here once the CMS data is available.
                 </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-2xl">More from this topic</CardTitle>
-            <CardDescription>
-              Related content and follow-up reads will be rendered from the API
-              later.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {relatedPosts.map((item) => (
-              <div
-                key={item}
-                className="rounded-2xl border border-border bg-muted/40 px-4 py-4 text-sm"
-              >
-                {item}
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      </article>
-
-      <aside className="space-y-4">
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-2xl">Metadata</CardTitle>
-            <CardDescription>
-              Compact post information lives here beside the article.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>Author: {activePost.author}</p>
-            <p>Category: {activePost.category}</p>
-            <p>Tags: {activePost.tags.join(", ") || "No tags"}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-2xl">Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Button variant="default">Bookmark post</Button>
-            <Button variant="outline">Share link</Button>
+            )}
           </CardContent>
         </Card>
 
@@ -164,7 +134,7 @@ export function PostDetailPage() {
           <CardHeader>
             <CardTitle className="text-2xl">Comments</CardTitle>
             <CardDescription>
-              A comment feed and form are ready for live Laravel data.
+              Join the discussion below this article.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -178,27 +148,29 @@ export function PostDetailPage() {
                 No comments yet. Be the first to leave a response.
               </div>
             ) : (
-              postComments.map((comment) => (
-                <div
-                  key={comment.id}
-                  className="rounded-3xl border border-border bg-muted/30 p-4"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-medium text-foreground">
-                      {comment.author}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {postComments.map((comment) => (
+                  <div
+                    key={comment.id}
+                    className="rounded-3xl border border-border bg-muted/30 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-medium text-foreground">
+                        {comment.author}
+                      </p>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(comment.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                      {comment.body}
                     </p>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(comment.createdAt).toLocaleDateString()}
-                    </span>
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {comment.body}
-                  </p>
-                </div>
-              ))
+                ))}
+              </div>
             )}
 
-            <form className="space-y-3 rounded-3xl border border-border bg-background p-4">
+            <form className="space-y-3 rounded-3xl border border-border bg-background p-4 sm:p-5">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Leave a comment</label>
                 <Input placeholder="Write a thoughtful response" />
@@ -210,7 +182,27 @@ export function PostDetailPage() {
             </form>
           </CardContent>
         </Card>
-      </aside>
+
+        <Card className="border-border/70 bg-card/90 shadow-soft">
+          <CardHeader>
+            <CardTitle className="text-2xl">More from this topic</CardTitle>
+            <CardDescription>
+              Related content and follow-up reads will be rendered from the API
+              later.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedPosts.map((item) => (
+              <div
+                key={item}
+                className="rounded-2xl border border-border bg-muted/30 px-4 py-4 text-sm leading-6 text-muted-foreground"
+              >
+                {item}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </article>
     </div>
   );
 }

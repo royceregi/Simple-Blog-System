@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { PostListCard } from "@/components/post-list-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,31 +127,7 @@ export function HomePage() {
             </CardHeader>
           </Card>
         ) : (
-          featuredPosts.map((post) => (
-            <Card
-              key={post.id}
-              className="border-border/70 bg-card/90 shadow-soft"
-            >
-              <CardHeader>
-                <Badge variant="outline" className="w-fit">
-                  {post.category}
-                </Badge>
-                <CardTitle className="text-2xl leading-tight">
-                  {post.title}
-                </CardTitle>
-                <CardDescription>{post.excerpt}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-                <span>{post.readTime}</span>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={`/posts/${post.id}`}>
-                    Read more
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
-          ))
+          featuredPosts.map((post) => <PostListCard key={post.id} post={post} />)
         )}
       </section>
 

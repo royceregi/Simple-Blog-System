@@ -1,3 +1,4 @@
+import { getStoredToken } from "@/lib/auth-storage";
 import { appEnv } from "@/lib/env";
 
 export class ApiError extends Error {
@@ -87,6 +88,12 @@ export async function request<T>(
   const headers = new Headers(options.headers);
 
   headers.set("Accept", "application/json");
+
+  const token = getStoredToken();
+
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
   const body = options.body;
   const isJsonBody =

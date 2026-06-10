@@ -125,9 +125,8 @@ function getSortIcon(direction: SortDirection | null) {
 function getFeedbackStyles(tone: FeedbackTone) {
   if (tone === "success") {
     return {
-      wrapper:
-        "border-emerald-500/20 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100",
-      icon: "text-emerald-600 dark:text-emerald-400",
+      wrapper: "border-success/20 bg-success/10 text-success-foreground",
+      icon: "text-success",
     };
   }
 
@@ -222,7 +221,7 @@ function DeleteConfirmationDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 px-4 py-6 backdrop-blur-sm">
       <button
         aria-label="Close delete confirmation dialog"
         className="absolute inset-0 cursor-default"

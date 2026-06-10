@@ -1,7 +1,7 @@
 import { Filter, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
 
+import { PostListCard } from "@/components/post-list-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +26,7 @@ const filters = [
 export function BlogIndexPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("All posts");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
   const { data: posts = [], isLoading } = usePosts();
   const postsPerPage = 3;
 
@@ -45,11 +45,11 @@ export function BlogIndexPage() {
     });
   }, [activeFilter, posts, searchTerm]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeFilter, searchTerm]);
-
   const totalPages = Math.max(1, Math.ceil(visiblePosts.length / postsPerPage));
+  const currentPage = Math.min(
+    Math.max(requestedPage, 1),
+    totalPages,
+  );
   const paginatedPosts = visiblePosts.slice(
     (currentPage - 1) * postsPerPage,
     currentPage * postsPerPage,
@@ -79,7 +79,10 @@ export function BlogIndexPage() {
               className="pl-11"
               placeholder="Search posts, authors, or tags"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setRequestedPage(1);
+              }}
             />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -88,7 +91,10 @@ export function BlogIndexPage() {
                 key={filter}
                 variant={filter === activeFilter ? "default" : "outline"}
                 size="sm"
-                onClick={() => setActiveFilter(filter)}
+                onClick={() => {
+                  setActiveFilter(filter);
+                  setRequestedPage(1);
+                }}
               >
                 {filter}
               </Button>
@@ -125,29 +131,7 @@ export function BlogIndexPage() {
           </Card>
         ) : (
           paginatedPosts.map((post) => (
-            <Card
-              key={post.id}
-              className="border-border/70 bg-card/90 shadow-soft"
-            >
-              <CardHeader>
-                <Badge variant="outline" className="w-fit">
-                  {post.category}
-                </Badge>
-                <CardTitle className="text-2xl leading-tight">
-                  {post.title}
-                </CardTitle>
-                <CardDescription>{post.excerpt}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  {post.author} · {post.readTime} ·{" "}
-                  {post.tags.join(", ") || "No tags"}
-                </p>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={`/posts/${post.id}`}>Open post</Link>
-                </Button>
-              </CardContent>
-            </Card>
+            <PostListCard key={post.id} post={post} />
           ))
         )}
       </section>
@@ -165,7 +149,9 @@ export function BlogIndexPage() {
                 variant="outline"
                 size="sm"
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                onClick={() =>
+                  setRequestedPage((page) => Math.max(1, page - 1))
+                }
               >
                 Previous
               </Button>
@@ -177,7 +163,7 @@ export function BlogIndexPage() {
                 size="sm"
                 disabled={currentPage === totalPages}
                 onClick={() =>
-                  setCurrentPage((page) => Math.min(totalPages, page + 1))
+                  setRequestedPage((page) => Math.min(totalPages, page + 1))
                 }
               >
                 Next

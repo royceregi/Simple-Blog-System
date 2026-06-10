@@ -1,12 +1,10 @@
-import { ArrowRight } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
+import { PostListCard } from "@/components/post-list-card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -90,25 +88,7 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
           </Card>
         ) : (
           archivePosts.map((post) => (
-            <Card
-              key={post.id}
-              className="border-border/70 bg-card/90 shadow-soft"
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl leading-tight">
-                  {post.title}
-                </CardTitle>
-                <CardDescription>{post.excerpt}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={`/posts/${post.id}`}>
-                    Open post
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+            <PostListCard key={post.id} post={post} />
           ))
         )}
       </section>
