@@ -15,20 +15,17 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePosts } from "@/hooks/use-blog-queries";
 
-const filters = [
-  "All posts",
-  "Design",
-  "Development",
-  "Architecture",
-  "Laravel",
-];
-
 export function BlogIndexPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("All posts");
   const [requestedPage, setRequestedPage] = useState(1);
-  const { data: posts = [], isLoading } = usePosts();
-  const postsPerPage = 3;
+  const { data: posts = [], isLoading, isError } = usePosts();
+  const postsPerPage = 6;
+
+  const filters = useMemo(() => {
+    const categories = [...new Set(posts.map((post) => post.category))].sort();
+    return ["All posts", ...categories];
+  }, [posts]);
 
   const visiblePosts = useMemo(() => {
     return posts.filter((post) => {
@@ -46,10 +43,7 @@ export function BlogIndexPage() {
   }, [activeFilter, posts, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(visiblePosts.length / postsPerPage));
-  const currentPage = Math.min(
-    Math.max(requestedPage, 1),
-    totalPages,
-  );
+  const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
   const paginatedPosts = visiblePosts.slice(
     (currentPage - 1) * postsPerPage,
     currentPage * postsPerPage,
@@ -60,14 +54,13 @@ export function BlogIndexPage() {
       <div className="space-y-3">
         <Badge variant="soft" className="w-fit">
           <Filter className="h-3.5 w-3.5" />
-          Blog listing
+          Published stories
         </Badge>
         <h1 className="font-display text-4xl leading-tight md:text-5xl">
           Browse the latest writing and updates.
         </h1>
         <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-          Filters, search, and pagination will grow here around the Laravel post
-          index.
+          All posts shown here are published and available without signing in.
         </p>
       </div>
 
@@ -108,18 +101,25 @@ export function BlogIndexPage() {
           Array.from({ length: 3 }).map((_, index) => (
             <Card
               key={index}
-              className="border-border/70 bg-card/90 shadow-soft"
+              className="overflow-hidden border-border/70 bg-card/90 shadow-soft"
             >
+              <Skeleton className="aspect-[16/9] w-full rounded-none" />
               <CardHeader className="space-y-3">
                 <Skeleton className="h-6 w-24 rounded-full" />
                 <Skeleton className="h-8 w-4/5 rounded-2xl" />
                 <Skeleton className="h-16 w-full rounded-2xl" />
               </CardHeader>
-              <CardContent>
-                <Skeleton className="h-4 w-32 rounded-full" />
-              </CardContent>
             </Card>
           ))
+        ) : isError ? (
+          <Card className="border-border/70 bg-card/90 shadow-soft lg:col-span-3">
+            <CardHeader>
+              <CardTitle className="text-2xl">Unable to load posts</CardTitle>
+              <CardDescription>
+                Make sure the API server is running, then try again.
+              </CardDescription>
+            </CardHeader>
+          </Card>
         ) : visiblePosts.length === 0 ? (
           <Card className="border-border/70 bg-card/90 shadow-soft lg:col-span-3">
             <CardHeader>

@@ -2,7 +2,6 @@ import {
   ArrowRight,
   BookOpen,
   FolderTree,
-  LayoutDashboard,
   Sparkles,
   Tag,
 } from "lucide-react";
@@ -21,15 +20,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBlogFeed } from "@/hooks/use-blog-queries";
 
-const heroBullets = [
-  "Public reading layout",
-  "Category and tag archives",
-  "Search and filter UI",
-  "Comment display and submission",
-];
-
 export function HomePage() {
-  const { data, isLoading } = useBlogFeed();
+  const { data, isLoading, isError } = useBlogFeed();
   const featuredPosts = data?.posts ?? [];
   const categories = data?.categories ?? [];
   const tags = data?.tags ?? [];
@@ -44,17 +36,15 @@ export function HomePage() {
               className="w-fit gap-2 px-4 py-1.5 uppercase tracking-[0.22em]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Phase 3 public experience
+              Reader feed
             </Badge>
             <div className="space-y-4">
               <CardTitle className="max-w-3xl text-4xl leading-tight md:text-6xl">
-                A reader-first blog experience with archives, search, and
-                comments.
+                Stories worth reading — no account required.
               </CardTitle>
               <CardDescription className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-                The public interface now pulls from the Laravel API, shows
-                loading and empty states, and keeps the reader flow separate
-                from the dashboard.
+                Browse published articles, explore archives by category and tag,
+                and share links with anyone. Sign in only when you want to write.
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -76,25 +66,19 @@ export function HomePage() {
 
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <LayoutDashboard className="h-5 w-5 text-primary" />
-              Public experience scope
-            </CardTitle>
+            <CardTitle className="text-xl">Start publishing</CardTitle>
             <CardDescription>
-              These reader-focused screens are the foundation for the content
-              experience.
+              Creators can sign in to draft, publish, and manage stories from
+              the dashboard.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            {heroBullets.map((item) => (
-              <div
-                key={item}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3"
-              >
-                <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-                {item}
-              </div>
-            ))}
+          <CardContent className="flex flex-col gap-3">
+            <Button asChild variant="soft">
+              <Link to="/register">Create a free account</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/login">Sign in to write</Link>
+            </Button>
           </CardContent>
         </Card>
       </section>
@@ -104,25 +88,31 @@ export function HomePage() {
           Array.from({ length: 3 }).map((_, index) => (
             <Card
               key={index}
-              className="border-border/70 bg-card/90 shadow-soft"
+              className="overflow-hidden border-border/70 bg-card/90 shadow-soft"
             >
+              <Skeleton className="aspect-[16/9] w-full rounded-none" />
               <CardHeader className="space-y-3">
                 <Skeleton className="h-6 w-24 rounded-full" />
                 <Skeleton className="h-8 w-4/5 rounded-2xl" />
                 <Skeleton className="h-16 w-full rounded-2xl" />
               </CardHeader>
-              <CardContent className="flex items-center justify-between gap-4">
-                <Skeleton className="h-4 w-16 rounded-full" />
-                <Skeleton className="h-9 w-24 rounded-full" />
-              </CardContent>
             </Card>
           ))
+        ) : isError ? (
+          <Card className="border-border/70 bg-card/90 shadow-soft md:col-span-3">
+            <CardHeader>
+              <CardTitle className="text-2xl">Unable to load stories</CardTitle>
+              <CardDescription>
+                Check that the API server is running, then refresh this page.
+              </CardDescription>
+            </CardHeader>
+          </Card>
         ) : featuredPosts.length === 0 ? (
           <Card className="border-border/70 bg-card/90 shadow-soft md:col-span-3">
             <CardHeader>
               <CardTitle className="text-2xl">No posts published yet</CardTitle>
               <CardDescription>
-                Add a post in the admin area to populate the public feed.
+                Published stories will appear here automatically.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -138,10 +128,13 @@ export function HomePage() {
             <CardDescription>Browse the archive by topic.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {categories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No categories yet.
-              </p>
+            {isLoading ? (
+              <>
+                <Skeleton className="h-9 w-28 rounded-full" />
+                <Skeleton className="h-9 w-32 rounded-full" />
+              </>
+            ) : categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No categories yet.</p>
             ) : (
               categories.map((category) => (
                 <Button key={category.id} asChild variant="outline" size="sm">
@@ -169,7 +162,12 @@ export function HomePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {tags.length === 0 ? (
+            {isLoading ? (
+              <>
+                <Skeleton className="h-9 w-24 rounded-full" />
+                <Skeleton className="h-9 w-20 rounded-full" />
+              </>
+            ) : tags.length === 0 ? (
               <p className="text-sm text-muted-foreground">No tags yet.</p>
             ) : (
               tags.map((tag) => (

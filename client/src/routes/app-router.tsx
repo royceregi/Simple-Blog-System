@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { DashboardLayout } from "@/layouts/dashboard-layout";
 import { PublicLayout } from "@/layouts/public-layout";
@@ -29,14 +29,15 @@ export const appRouter = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
+      { index: true, element: <HomePage /> },
       {
         element: <GuestRoute />,
         children: [
-          { index: true, element: <LoginPage /> },
+          { path: "login", element: <LoginPage /> },
           { path: "register", element: <RegisterPage /> },
         ],
       },
-      { path: "home", element: <HomePage /> },
+      { path: "home", element: <Navigate to="/" replace /> },
       { path: "posts", element: <BlogIndexPage /> },
       { path: "posts/:postId", element: <PostDetailPage /> },
       {
@@ -45,7 +46,7 @@ export const appRouter = createBrowserRouter([
           <ArchivePage
             kind="category"
             title="Category archive"
-            description="Browse posts grouped by category while the API integration is prepared."
+            description="Browse published stories grouped by category."
           />
         ),
       },
@@ -55,7 +56,7 @@ export const appRouter = createBrowserRouter([
           <ArchivePage
             kind="tag"
             title="Tag archive"
-            description="Browse posts grouped by tag while the API integration is prepared."
+            description="Browse published stories grouped by tag."
           />
         ),
       },

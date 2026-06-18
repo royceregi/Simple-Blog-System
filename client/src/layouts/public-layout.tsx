@@ -3,6 +3,7 @@ import {
   LogOut,
   Menu,
   Newspaper,
+  PenLine,
   UserPlus,
   X,
 } from "lucide-react";
@@ -17,9 +18,9 @@ import { appEnv } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
 const publicNavigation = [
+  { to: "/", label: "Home" },
   { to: "/posts", label: "Posts" },
   { to: "/search", label: "Search" },
-  { to: "/home", label: "Home" },
 ];
 
 export function PublicLayout() {
@@ -46,10 +47,7 @@ export function PublicLayout() {
     <div className="min-h-screen text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
-          <Link
-            to={isAuthenticated ? "/posts" : "/"}
-            className="flex min-w-0 shrink-0 items-center gap-3"
-          >
+          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft sm:h-11 sm:w-11">
               <Newspaper className="h-5 w-5" />
             </div>
@@ -58,7 +56,7 @@ export function PublicLayout() {
                 {appEnv.appName}
               </p>
               <p className="hidden truncate text-xs uppercase tracking-[0.2em] text-muted-foreground sm:block">
-                Blog & reading
+                Read & discover
               </p>
             </div>
           </Link>
@@ -68,6 +66,7 @@ export function PublicLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === "/"}
                 className={({ isActive }) =>
                   cn(
                     "rounded-full px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
@@ -95,7 +94,18 @@ export function PublicLayout() {
                   className="hidden md:inline-flex"
                 >
                   <Link to="/admin">
-                    Admin
+                    Write
+                    <PenLine className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="hidden md:inline-flex"
+                >
+                  <Link to="/admin">
+                    Dashboard
                     <LayoutDashboard className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -119,11 +129,11 @@ export function PublicLayout() {
                 >
                   <Link to="/register">
                     <UserPlus className="h-4 w-4" />
-                    Register
+                    Get started
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
-                  <Link to="/">Sign in</Link>
+                  <Link to="/login">Sign in</Link>
                 </Button>
               </>
             )}
@@ -156,6 +166,7 @@ export function PublicLayout() {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    end={item.to === "/"}
                     className={({ isActive }) =>
                       cn(
                         "rounded-2xl px-4 py-3 text-sm font-medium transition-colors",
@@ -181,7 +192,7 @@ export function PublicLayout() {
                     </div>
                     <Button asChild variant="outline">
                       <Link to="/admin">
-                        Admin dashboard
+                        Creator dashboard
                         <LayoutDashboard className="h-4 w-4" />
                       </Link>
                     </Button>
@@ -193,11 +204,11 @@ export function PublicLayout() {
                 ) : (
                   <>
                     <Button asChild variant="outline">
-                      <Link to="/">Sign in</Link>
+                      <Link to="/login">Sign in</Link>
                     </Button>
                     <Button asChild variant="soft">
                       <Link to="/register">
-                        Create account
+                        Get started
                         <UserPlus className="h-4 w-4" />
                       </Link>
                     </Button>
@@ -215,7 +226,7 @@ export function PublicLayout() {
 
       <footer className="border-t border-border/70 bg-background/70">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:px-10">
-          <p>{appEnv.appName} · Reader experience</p>
+          <p>{appEnv.appName} · Open reading for everyone</p>
         </div>
       </footer>
     </div>

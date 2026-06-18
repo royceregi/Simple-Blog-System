@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use OpenApi\Attributes as OA;
 
-#[OA\Tag(name: 'Comments', description: 'Comment management endpoints')]
+#[OA\Tag(name: 'Comments', description: 'Comment management endpoints (all routes require authentication)')]
 class CommentController extends Controller
 {
     #[OA\Get(path: '/api/comments', summary: 'List comments', tags: ['Comments'], security: [['bearerAuth' => []]], responses: [new OA\Response(response: 200, description: 'Comment list')])]

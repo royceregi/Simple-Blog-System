@@ -11,11 +11,9 @@ use OpenApi\Attributes as OA;
 
 class CategoryController extends Controller
 {
-    #[OA\Get(path: '/api/categories', summary: 'List categories', tags: ['Categories'], security: [['bearerAuth' => []]], responses: [new OA\Response(response: 200, description: 'Category list')])]
+    #[OA\Get(path: '/api/categories', summary: 'List categories', tags: ['Categories'], responses: [new OA\Response(response: 200, description: 'Category list')])]
     public function index()
     {
-        Gate::authorize('viewAny', Category::class);
-
         return Category::all();
     }
 
@@ -31,11 +29,9 @@ class CategoryController extends Controller
         return Category::create($validated);
     }
 
-    #[OA\Get(path: '/api/categories/{category}', summary: 'Get a category', tags: ['Categories'], security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'category', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Category record')])]
+    #[OA\Get(path: '/api/categories/{category}', summary: 'Get a category', tags: ['Categories'], parameters: [new OA\Parameter(name: 'category', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Category record')])]
     public function show(Category $category)
     {
-        Gate::authorize('view', $category);
-
         return $category;
     }
 
@@ -45,7 +41,7 @@ class CategoryController extends Controller
         Gate::authorize('update', $category);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
+            'name' => 'required|string|max:255|unique:categories,name,'.$category->id,
         ]);
 
         $category->update($validated);

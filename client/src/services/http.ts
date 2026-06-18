@@ -72,8 +72,11 @@ export function getApiErrorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+export type RequestAuth = "none" | "optional" | "required";
+
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: BodyInit | object | null;
+  auth?: RequestAuth;
 };
 
 function buildUrl(path: string) {
@@ -85,14 +88,21 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  const authMode = options.auth ?? "optional";
   const headers = new Headers(options.headers);
 
   headers.set("Accept", "application/json");
 
   const token = getStoredToken();
 
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
+  if (authMode !== "none") {
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    if (authMode === "required" && !token) {
+      throw new ApiError("Authentication required.", 401, null);
+    }
   }
 
   const body = options.body;
@@ -134,4 +144,11 @@ export async function request<T>(
   }
 
   return payload as T;
+}
+
+export function publicRequest<T>(
+  path: string,
+  options: Omit<RequestOptions, "auth"> = {},
+) {
+  return request<T>(path, { ...options, auth: "none" });
 }

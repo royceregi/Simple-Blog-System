@@ -23,7 +23,7 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
   const { data: categories = [], isLoading: loadingCategories } =
     useCategories();
   const { data: tags = [], isLoading: loadingTags } = useTags();
-  const { data: posts = [], isLoading: loadingPosts } = usePosts();
+  const { data: posts = [], isLoading: loadingPosts, isError } = usePosts();
 
   const activeArchive = useMemo(() => {
     if (kind === "category") {
@@ -74,6 +74,15 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
               </CardHeader>
             </Card>
           ))
+        ) : isError ? (
+          <Card className="border-border/70 bg-card/90 shadow-soft md:col-span-3">
+            <CardHeader>
+              <CardTitle className="text-2xl">Unable to load archive</CardTitle>
+              <CardDescription>
+                Published posts could not be loaded from the API.
+              </CardDescription>
+            </CardHeader>
+          </Card>
         ) : archivePosts.length === 0 ? (
           <Card className="border-border/70 bg-card/90 shadow-soft md:col-span-3">
             <CardHeader>

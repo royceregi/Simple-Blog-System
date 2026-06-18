@@ -7,8 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use OpenApi\Attributes as OA;
 
-#[OA\Tag(name: 'Likes', description: 'Like management endpoints')]
-
+#[OA\Tag(name: 'Likes', description: 'Like management endpoints (all routes require authentication)')]
 class LikeController extends Controller
 {
     #[OA\Get(path: '/api/likes', summary: 'List likes', tags: ['Likes'], security: [['bearerAuth' => []]], responses: [new OA\Response(response: 200, description: 'Like list')])]
@@ -26,7 +25,7 @@ class LikeController extends Controller
 
         $validated = $request->validate([
             'user_id' => 'required|exists:users,id',
-            'post_id' => 'required|exists:posts,id|unique:likes,post_id,NULL,id,user_id,' . $request->user_id,
+            'post_id' => 'required|exists:posts,id|unique:likes,post_id,NULL,id,user_id,'.$request->user_id,
         ]);
 
         return Like::create($validated)->load('user', 'post');
@@ -47,7 +46,7 @@ class LikeController extends Controller
 
         $validated = $request->validate([
             'user_id' => 'required|exists:users,id',
-            'post_id' => 'required|exists:posts,id|unique:likes,post_id,' . $like->id . ',id,user_id,' . $request->user_id,
+            'post_id' => 'required|exists:posts,id|unique:likes,post_id,'.$like->id.',id,user_id,'.$request->user_id,
         ]);
 
         $like->update($validated);

@@ -70,7 +70,7 @@ export function RegisterPage() {
           dashboard.
         </p>
         <Button asChild variant="outline">
-          <Link to="/">
+          <Link to="/login">
             Already have an account? Sign in
             <ArrowRight className="h-4 w-4" />
           </Link>

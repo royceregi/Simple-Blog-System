@@ -11,11 +11,9 @@ use OpenApi\Attributes as OA;
 
 class TagController extends Controller
 {
-    #[OA\Get(path: '/api/tags', summary: 'List tags', tags: ['Tags'], security: [['bearerAuth' => []]], responses: [new OA\Response(response: 200, description: 'Tag list')])]
+    #[OA\Get(path: '/api/tags', summary: 'List tags', tags: ['Tags'], responses: [new OA\Response(response: 200, description: 'Tag list')])]
     public function index()
     {
-        Gate::authorize('viewAny', Tag::class);
-
         return Tag::all();
     }
 
@@ -31,11 +29,9 @@ class TagController extends Controller
         return Tag::create($validated);
     }
 
-    #[OA\Get(path: '/api/tags/{tag}', summary: 'Get a tag', tags: ['Tags'], security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'tag', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Tag record')])]
+    #[OA\Get(path: '/api/tags/{tag}', summary: 'Get a tag', tags: ['Tags'], parameters: [new OA\Parameter(name: 'tag', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Tag record')])]
     public function show(Tag $tag)
     {
-        Gate::authorize('view', $tag);
-
         return $tag;
     }
 
@@ -45,7 +41,7 @@ class TagController extends Controller
         Gate::authorize('update', $tag);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:tags,name,' . $tag->id,
+            'name' => 'required|string|max:255|unique:tags,name,'.$tag->id,
         ]);
 
         $tag->update($validated);

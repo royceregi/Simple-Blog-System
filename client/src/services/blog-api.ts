@@ -1,4 +1,4 @@
-import { request } from "@/services/http";
+import { publicRequest, request } from "@/services/http";
 
 export interface ApiUser {
   id: number;
@@ -104,6 +104,8 @@ export interface ApiPost {
   category_id: number;
   created_at?: string;
   updated_at?: string;
+  featured_image_url?: string | null;
+  read_time_minutes?: number;
   user?: ApiUser;
   category?: ApiCategory;
   tags?: ApiTag[];
@@ -120,6 +122,7 @@ export interface BlogPostSummary {
   tags: string[];
   publishedAt: string;
   readTime: string;
+  featuredImageUrl?: string | null;
 }
 
 export interface BlogPostDetail extends BlogPostSummary {
@@ -160,10 +163,6 @@ export interface BlogFeedResponse {
   comments: BlogCommentSummary[];
 }
 
-function normalizeStatus(status: string) {
-  return status === "published";
-}
-
 function stripHtml(content: string) {
   return content
     .replace(/<[^>]*>/g, " ")
@@ -176,7 +175,11 @@ function excerptFromContent(content: string) {
   return plain.length > 160 ? `${plain.slice(0, 157)}...` : plain;
 }
 
-function readTimeFromContent(content: string) {
+function readTimeFromContent(content: string, readTimeMinutes?: number) {
+  if (readTimeMinutes && readTimeMinutes > 0) {
+    return `${readTimeMinutes} min`;
+  }
+
   const words = stripHtml(content).split(/\s+/).filter(Boolean).length;
   return `${Math.max(1, Math.ceil(words / 200))} min`;
 }
@@ -190,7 +193,8 @@ function mapPost(post: ApiPost): BlogPostSummary {
     category: post.category?.name ?? `Category ${post.category_id}`,
     tags: (post.tags ?? []).map((tag) => tag.name),
     publishedAt: post.updated_at ?? post.created_at ?? new Date().toISOString(),
-    readTime: readTimeFromContent(post.content),
+    readTime: readTimeFromContent(post.content, post.read_time_minutes),
+    featuredImageUrl: post.featured_image_url ?? null,
   };
 }
 
@@ -242,21 +246,45 @@ function mapComment(comment: ApiComment): BlogCommentSummary {
 }
 
 export const blogApi = {
-  getPostRecords: async () => {
-    return request<ApiPost[]>("/posts");
+  getPublicPostRecords: async () => {
+    return publicRequest<ApiPost[]>("/posts");
   },
-  getPosts: async () => {
-    const posts = await request<ApiPost[]>("/posts");
+  getPublicPosts: async () => {
+    const posts = await blogApi.getPublicPostRecords();
 
     return posts.map(mapPost);
   },
   getFeaturedPosts: async () => {
-    const posts = await request<ApiPost[]>("/posts");
+    const posts = await blogApi.getPublicPostRecords();
 
-    return posts
-      .filter((post) => normalizeStatus(post.status))
-      .slice(0, 3)
-      .map(mapPost);
+    return posts.slice(0, 3).map(mapPost);
+  },
+  getPublicPost: async (identifier: string | number) => {
+    const post = await publicRequest<ApiPost>(`/posts/${identifier}`);
+
+    return mapDetail(post);
+  },
+  getPostComments: async (identifier: string | number) => {
+    const comments = await publicRequest<ApiComment[]>(
+      `/posts/${identifier}/comments`,
+    );
+
+    return comments.map(mapComment);
+  },
+  getPublicFeed: async (): Promise<BlogFeedResponse> => {
+    const [posts, categories, tags] = await Promise.all([
+      blogApi.getFeaturedPosts(),
+      blogApi.getPublicCategories(),
+      blogApi.getPublicTags(),
+    ]);
+
+    return { posts, categories, tags, comments: [] };
+  },
+  getPostRecords: async () => {
+    return request<ApiPost[]>("/posts");
+  },
+  getPosts: async () => {
+    return blogApi.getPublicPosts();
   },
   getPost: async (identifier: string | number) => {
     const post = await request<ApiPost>(`/posts/${identifier}`);
@@ -283,13 +311,24 @@ export const blogApi = {
       method: "DELETE",
     });
   },
-  getCategories: async () => {
+  getPublicCategories: async () => {
     const [categories, posts] = await Promise.all([
-      request<ApiCategory[]>("/categories"),
-      request<ApiPost[]>("/posts"),
+      publicRequest<ApiCategory[]>("/categories"),
+      blogApi.getPublicPostRecords(),
     ]);
 
     return categories.map((category) => mapCategory(category, posts));
+  },
+  getPublicTags: async () => {
+    const [tags, posts] = await Promise.all([
+      publicRequest<ApiTag[]>("/tags"),
+      blogApi.getPublicPostRecords(),
+    ]);
+
+    return tags.map((tag) => mapTag(tag, posts));
+  },
+  getCategories: async () => {
+    return blogApi.getPublicCategories();
   },
   getCategoryRecords: async () => {
     return request<ApiCategory[]>("/categories");
@@ -318,12 +357,7 @@ export const blogApi = {
     });
   },
   getTags: async () => {
-    const [tags, posts] = await Promise.all([
-      request<ApiTag[]>("/tags"),
-      request<ApiPost[]>("/posts"),
-    ]);
-
-    return tags.map((tag) => mapTag(tag, posts));
+    return blogApi.getPublicTags();
   },
   getTagRecords: async () => {
     return request<ApiTag[]>("/tags");
@@ -414,13 +448,6 @@ export const blogApi = {
     });
   },
   getFeed: async (): Promise<BlogFeedResponse> => {
-    const [posts, categories, tags, comments] = await Promise.all([
-      blogApi.getFeaturedPosts(),
-      blogApi.getCategories(),
-      blogApi.getTags(),
-      blogApi.getComments(),
-    ]);
-
-    return { posts, categories, tags, comments };
+    return blogApi.getPublicFeed();
   },
 };

@@ -1,25 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { ApiError } from "@/services/http";
 import { blogApi } from "@/services/blog-api";
 
 export function useBlogFeed() {
   return useQuery({
-    queryKey: ["blog-feed"],
-    queryFn: blogApi.getFeed,
+    queryKey: ["public", "blog-feed"],
+    queryFn: blogApi.getPublicFeed,
   });
 }
 
 export function useFeaturedPosts() {
   return useQuery({
-    queryKey: ["featured-posts"],
+    queryKey: ["public", "featured-posts"],
     queryFn: blogApi.getFeaturedPosts,
   });
 }
 
 export function usePosts() {
   return useQuery({
-    queryKey: ["posts"],
-    queryFn: blogApi.getPosts,
+    queryKey: ["public", "posts"],
+    queryFn: blogApi.getPublicPosts,
   });
 }
 
@@ -27,6 +28,21 @@ export function useAdminPosts() {
   return useQuery({
     queryKey: ["admin-posts"],
     queryFn: blogApi.getPostRecords,
+  });
+}
+
+export function usePublicPost(postId: number | string) {
+  return useQuery({
+    queryKey: ["public", "post", postId],
+    queryFn: () => blogApi.getPublicPost(postId),
+    enabled: postId !== "" && postId !== null && postId !== undefined,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && error.status === 404) {
+        return false;
+      }
+
+      return failureCount < 1;
+    },
   });
 }
 
@@ -38,17 +54,25 @@ export function usePost(postId: number | string) {
   });
 }
 
+export function usePostComments(postId: number | string) {
+  return useQuery({
+    queryKey: ["public", "post", postId, "comments"],
+    queryFn: () => blogApi.getPostComments(postId),
+    enabled: postId !== "" && postId !== null && postId !== undefined,
+  });
+}
+
 export function useCategories() {
   return useQuery({
-    queryKey: ["categories"],
-    queryFn: blogApi.getCategories,
+    queryKey: ["public", "categories"],
+    queryFn: blogApi.getPublicCategories,
   });
 }
 
 export function useTags() {
   return useQuery({
-    queryKey: ["tags"],
-    queryFn: blogApi.getTags,
+    queryKey: ["public", "tags"],
+    queryFn: blogApi.getPublicTags,
   });
 }
 
@@ -56,5 +80,6 @@ export function useComments() {
   return useQuery({
     queryKey: ["comments"],
     queryFn: blogApi.getComments,
+    enabled: false,
   });
 }

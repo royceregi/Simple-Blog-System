@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @method \Illuminate\Database\Eloquent\Relations\HasMany hasMany(string $related, ?string $foreignKey = null)
  * @method \Illuminate\Database\Eloquent\Relations\BelongsToMany belongsToMany(string $related, ?string $table = null)
  * @method static \Illuminate\Database\Eloquent\Builder with(...$relations)
+ *
  * @property int $id
  */
 class Post extends Model
@@ -60,5 +61,15 @@ class Post extends Model
     public function likes(): HasMany
     {
         return $this->hasMany(Like::class);
+    }
+
+    public function scopePublished($query)
+    {
+        return $query->where('status', self::STATUS_PUBLISHED);
+    }
+
+    public function scopeOwnedBy($query, int $userId)
+    {
+        return $query->where('user_id', $userId);
     }
 }

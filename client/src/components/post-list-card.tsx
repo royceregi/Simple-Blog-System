@@ -18,6 +18,7 @@ export interface PostListItem {
   category: string;
   readTime: string;
   tags: string[];
+  featuredImageUrl?: string | null;
 }
 
 interface PostListCardProps {
@@ -33,24 +34,53 @@ export function PostListCard({ post, className }: PostListCardProps) {
     >
       <Card
         className={cn(
-          "h-full border-border/70 bg-card/90 shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg",
+          "h-full overflow-hidden border-border/70 bg-card/90 shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg",
           className,
         )}
       >
+        <div className="aspect-[16/9] w-full overflow-hidden bg-muted/40">
+          {post.featuredImageUrl ? (
+            <img
+              src={post.featuredImageUrl}
+              alt=""
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex h-full w-full items-end bg-gradient-to-br from-primary/20 via-muted/30 to-background p-5">
+              <Badge variant="outline" className="bg-background/70 backdrop-blur-sm">
+                {post.category}
+              </Badge>
+            </div>
+          )}
+        </div>
+
         <CardHeader>
-          <Badge variant="outline" className="w-fit">
-            {post.category}
-          </Badge>
+          {post.featuredImageUrl ? (
+            <Badge variant="outline" className="w-fit">
+              {post.category}
+            </Badge>
+          ) : null}
           <CardTitle className="text-2xl leading-tight transition-colors group-hover:text-primary">
             {post.title}
           </CardTitle>
           <CardDescription>{post.excerpt}</CardDescription>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
+        <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            {post.author} · {post.readTime} ·{" "}
-            {post.tags.join(", ") || "No tags"}
+            {post.author} · {post.readTime}
           </p>
+          {post.tags.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {post.tags.map((tag) => (
+                <Badge key={tag} variant="soft">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <p>No tags</p>
+          )}
         </CardContent>
       </Card>
     </Link>
