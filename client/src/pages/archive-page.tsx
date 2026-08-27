@@ -1,19 +1,19 @@
-import { useMemo } from "react";
-import { useParams } from "react-router-dom";
+import { useMemo } from 'react';
+import { useParams } from 'react-router-dom';
 
-import { PostListCard } from "@/components/post-list-card";
-import { Badge } from "@/components/ui/badge";
+import { PostListCard } from '@/components/post-list-card';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useCategories, usePosts, useTags } from "@/hooks/use-blog-queries";
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCategories, usePosts, useTags } from '@/hooks/use-blog-queries';
 
 interface ArchivePageProps {
-  kind: "category" | "tag";
+  kind: 'category' | 'tag';
   title: string;
   description: string;
 }
@@ -26,7 +26,7 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
   const { data: posts = [], isLoading: loadingPosts, isError } = usePosts();
 
   const activeArchive = useMemo(() => {
-    if (kind === "category") {
+    if (kind === 'category') {
       return categories.find((item) => String(item.id) === categoryId);
     }
 
@@ -34,12 +34,12 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
   }, [categoryId, categories, kind, tagId, tags]);
 
   const archivePosts = useMemo(() => {
-    if (kind === "category") {
+    if (kind === 'category') {
       return posts.filter((post) => post.category === activeArchive?.name);
     }
 
     return posts.filter((post) =>
-      activeArchive ? post.tags.includes(activeArchive.name) : false,
+      activeArchive ? post.tags.includes(activeArchive.name) : false
     );
   }, [activeArchive, kind, posts]);
 
@@ -50,7 +50,7 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
     <div className="space-y-6">
       <div className="space-y-3">
         <Badge variant="soft" className="w-fit">
-          {kind === "category" ? "Category archive" : "Tag archive"}
+          {kind === 'category' ? 'Category archive' : 'Tag archive'}
         </Badge>
         <h1 className="font-display text-4xl leading-tight md:text-5xl">
           {archiveLabel}
@@ -96,9 +96,7 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
             </CardHeader>
           </Card>
         ) : (
-          archivePosts.map((post) => (
-            <PostListCard key={post.id} post={post} />
-          ))
+          archivePosts.map((post) => <PostListCard key={post.id} post={post} />)
         )}
       </section>
     </div>

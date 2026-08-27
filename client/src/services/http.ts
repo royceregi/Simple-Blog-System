@@ -1,5 +1,5 @@
-import { getStoredToken } from "@/lib/auth-storage";
-import { appEnv } from "@/lib/env";
+import { getStoredToken } from '@/lib/auth-storage';
+import { appEnv } from '@/lib/env';
 
 export class ApiError extends Error {
   status: number;
@@ -7,40 +7,40 @@ export class ApiError extends Error {
 
   constructor(message: string, status: number, payload: unknown) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.payload = payload;
   }
 }
 
 export function getApiErrorDetails(payload: unknown) {
-  if (typeof payload !== "object" || payload === null) {
+  if (typeof payload !== 'object' || payload === null) {
     return [] as string[];
   }
 
   const possibleErrors = (payload as { errors?: unknown }).errors;
 
-  if (possibleErrors && typeof possibleErrors === "object") {
+  if (possibleErrors && typeof possibleErrors === 'object') {
     return Object.values(possibleErrors as Record<string, unknown>).flatMap(
       (value) => {
         if (Array.isArray(value)) {
           return value.filter(
-            (item): item is string => typeof item === "string",
+            (item): item is string => typeof item === 'string'
           );
         }
 
-        if (typeof value === "string") {
+        if (typeof value === 'string') {
           return [value];
         }
 
         return [] as string[];
-      },
+      }
     );
   }
 
   const possibleMessage = (payload as { message?: unknown }).message;
 
-  if (typeof possibleMessage === "string" && possibleMessage.length > 0) {
+  if (typeof possibleMessage === 'string' && possibleMessage.length > 0) {
     return [possibleMessage];
   }
 
@@ -72,36 +72,36 @@ export function getApiErrorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-export type RequestAuth = "none" | "optional" | "required";
+export type RequestAuth = 'none' | 'optional' | 'required';
 
-type RequestOptions = Omit<RequestInit, "body"> & {
+type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: BodyInit | object | null;
   auth?: RequestAuth;
 };
 
 function buildUrl(path: string) {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${appEnv.apiUrl}${normalizedPath}`;
 }
 
 export async function request<T>(
   path: string,
-  options: RequestOptions = {},
+  options: RequestOptions = {}
 ): Promise<T> {
-  const authMode = options.auth ?? "optional";
+  const authMode = options.auth ?? 'optional';
   const headers = new Headers(options.headers);
 
-  headers.set("Accept", "application/json");
+  headers.set('Accept', 'application/json');
 
   const token = getStoredToken();
 
-  if (authMode !== "none") {
-    if (token && !headers.has("Authorization")) {
-      headers.set("Authorization", `Bearer ${token}`);
+  if (authMode !== 'none') {
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
     }
 
-    if (authMode === "required" && !token) {
-      throw new ApiError("Authentication required.", 401, null);
+    if (authMode === 'required' && !token) {
+      throw new ApiError('Authentication required.', 401, null);
     }
   }
 
@@ -114,8 +114,8 @@ export async function request<T>(
     !(body instanceof Blob) &&
     !(body instanceof ArrayBuffer);
 
-  if (isJsonBody && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
+  if (isJsonBody && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
   }
 
   const response = await fetch(buildUrl(path), {
@@ -139,7 +139,7 @@ export async function request<T>(
     throw new ApiError(
       `Request failed with status ${response.status}`,
       response.status,
-      payload,
+      payload
     );
   }
 
@@ -148,7 +148,7 @@ export async function request<T>(
 
 export function publicRequest<T>(
   path: string,
-  options: Omit<RequestOptions, "auth"> = {},
+  options: Omit<RequestOptions, 'auth'> = {}
 ) {
-  return request<T>(path, { ...options, auth: "none" });
+  return request<T>(path, { ...options, auth: 'none' });
 }

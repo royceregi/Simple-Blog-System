@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method void delete()
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo belongsTo(string $related, ?string $foreignKey = null)
  * @method static \Illuminate\Database\Eloquent\Builder with(...$relations)
+ *
  * @property int $id
  */
 class Comment extends Model
@@ -23,7 +24,6 @@ class Comment extends Model
 
     protected $fillable = [
         'content',
-        'user_id',
         'post_id',
     ];
 

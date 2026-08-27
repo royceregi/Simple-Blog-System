@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
-import { AuthProvider } from "@/context/auth-provider";
-import { ThemeProvider } from "@/context/theme-provider";
+import { AuthProvider } from '@/context/auth-provider';
+import { ThemeProvider } from '@/context/theme-provider';
 
 const queryClient = new QueryClient({
   defaultOptions: {

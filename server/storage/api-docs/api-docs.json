@@ -1,8 +1,8 @@
 {
     "openapi": "3.0.0",
     "info": {
-        "title": "Simple Blog System API",
-        "description": "REST API for the Simple Blog System backend. GET routes for posts, categories, tags, and post comments/likes are public (published content only). All write routes require a Bearer token via Laravel Sanctum.",
+        "title": "Loreva API",
+        "description": "REST API for Loreva, a knowledge-sharing platform. GET routes for posts, categories, tags, and post comments/likes are public (published content only). All write routes require a Bearer token via Laravel Sanctum.",
         "version": "1.0.0"
     },
     "servers": [
@@ -309,17 +309,12 @@
                             "schema": {
                                 "required": [
                                     "content",
-                                    "user_id",
                                     "post_id"
                                 ],
                                 "properties": {
                                     "content": {
                                         "type": "string",
                                         "example": "Great post!"
-                                    },
-                                    "user_id": {
-                                        "type": "integer",
-                                        "example": 1
                                     },
                                     "post_id": {
                                         "type": "integer",
@@ -334,6 +329,9 @@
                 "responses": {
                     "201": {
                         "description": "Comment created"
+                    },
+                    "403": {
+                        "description": "Forbidden"
                     },
                     "422": {
                         "description": "Validation error"
@@ -478,14 +476,9 @@
                         "application/json": {
                             "schema": {
                                 "required": [
-                                    "user_id",
                                     "post_id"
                                 ],
                                 "properties": {
-                                    "user_id": {
-                                        "type": "integer",
-                                        "example": 1
-                                    },
                                     "post_id": {
                                         "type": "integer",
                                         "example": 1
@@ -499,6 +492,9 @@
                 "responses": {
                     "201": {
                         "description": "Like created"
+                    },
+                    "403": {
+                        "description": "Forbidden"
                     },
                     "422": {
                         "description": "Validation error"
@@ -588,14 +584,9 @@
                         "application/json": {
                             "schema": {
                                 "required": [
-                                    "user_id",
                                     "post_id"
                                 ],
                                 "properties": {
-                                    "user_id": {
-                                        "type": "integer",
-                                        "example": 1
-                                    },
                                     "post_id": {
                                         "type": "integer",
                                         "example": 2
@@ -609,6 +600,9 @@
                 "responses": {
                     "200": {
                         "description": "Like updated"
+                    },
+                    "403": {
+                        "description": "Forbidden"
                     },
                     "422": {
                         "description": "Validation error"
@@ -639,11 +633,20 @@
                                 "public"
                             ]
                         }
+                    },
+                    {
+                        "name": "mine",
+                        "in": "query",
+                        "description": "When true, return only the authenticated user's posts (all statuses)",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Published posts for public scope or anonymous callers; all posts when authenticated without scope=public"
+                        "description": "Published posts for public scope or anonymous callers; own posts for creators; all posts for admins without mine=1"
                     }
                 }
             },
@@ -661,7 +664,6 @@
                                 "required": [
                                     "title",
                                     "content",
-                                    "user_id",
                                     "category_id"
                                 ],
                                 "properties": {
@@ -681,13 +683,28 @@
                                             "published"
                                         ]
                                     },
-                                    "user_id": {
-                                        "type": "integer",
-                                        "example": 1
-                                    },
                                     "category_id": {
                                         "type": "integer",
                                         "example": 1
+                                    },
+                                    "featured_image_url": {
+                                        "type": "string",
+                                        "example": "https://picsum.photos/seed/post1/1200/630",
+                                        "nullable": true
+                                    },
+                                    "read_time_minutes": {
+                                        "type": "integer",
+                                        "example": 4
+                                    },
+                                    "tag_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "example": [
+                                            1,
+                                            2
+                                        ]
                                     }
                                 },
                                 "type": "object"
@@ -701,6 +718,28 @@
                     },
                     "422": {
                         "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/me/posts": {
+            "get": {
+                "tags": [
+                    "Posts"
+                ],
+                "summary": "List the authenticated creator's posts",
+                "operationId": "7ef37e5d9c09618f10c16c1ce9bb2c5c",
+                "responses": {
+                    "200": {
+                        "description": "Draft and published posts owned by the current user"
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
                     }
                 },
                 "security": [
@@ -730,6 +769,9 @@
                 "responses": {
                     "200": {
                         "description": "Post record"
+                    },
+                    "403": {
+                        "description": "Authenticated non-owner blocked from draft"
                     },
                     "404": {
                         "description": "Draft post hidden from anonymous callers"
@@ -777,6 +819,23 @@
                                     "category_id": {
                                         "type": "integer",
                                         "example": 2
+                                    },
+                                    "featured_image_url": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "read_time_minutes": {
+                                        "type": "integer"
+                                    },
+                                    "tag_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "example": [
+                                            1,
+                                            2
+                                        ]
                                     }
                                 },
                                 "type": "object"
@@ -866,6 +925,23 @@
                                     "category_id": {
                                         "type": "integer",
                                         "example": 2
+                                    },
+                                    "featured_image_url": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "read_time_minutes": {
+                                        "type": "integer"
+                                    },
+                                    "tag_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "example": [
+                                            1,
+                                            2
+                                        ]
                                     }
                                 },
                                 "type": "object"
@@ -909,6 +985,9 @@
                     "200": {
                         "description": "Comments for a visible post"
                     },
+                    "403": {
+                        "description": "Authenticated non-owner blocked from draft"
+                    },
                     "404": {
                         "description": "Post is not publicly visible"
                     }
@@ -935,6 +1014,9 @@
                 "responses": {
                     "200": {
                         "description": "Likes for a visible post"
+                    },
+                    "403": {
+                        "description": "Authenticated non-owner blocked from draft"
                     },
                     "404": {
                         "description": "Post is not publicly visible"
@@ -1096,6 +1178,101 @@
                     }
                 ]
             }
+        },
+        "/api/users/{user}": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Get a user profile",
+                "operationId": "d3a14968f8b7a072620c75c7c78ed6f8",
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "User profile with published posts"
+                    },
+                    "404": {
+                        "description": "User not found"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Update your profile details",
+                "operationId": "2eea0b6e40fa6e600a841277b6e2ff01",
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "email"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Jane Doe",
+                                        "maxLength": 255
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "jane@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "example": "secret123",
+                                        "minLength": 6
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "example": "secret123"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated user profile"
+                    },
+                    "403": {
+                        "description": "Cannot update another user"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -1131,6 +1308,10 @@
         {
             "name": "Tags",
             "description": "Tag management endpoints"
+        },
+        {
+            "name": "Users",
+            "description": "User profile endpoints"
         }
     ]
 }

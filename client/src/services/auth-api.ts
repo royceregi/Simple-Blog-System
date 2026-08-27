@@ -1,10 +1,12 @@
-import { request } from "@/services/http";
+import type { UserRole } from '@/lib/roles';
+import { request } from '@/services/http';
 
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
-  role: string;
+  role: UserRole | string;
+  is_restricted?: boolean;
 }
 
 export interface AuthResponse {
@@ -25,22 +27,22 @@ export interface RegisterInput {
 
 export const authApi = {
   login(input: LoginInput) {
-    return request<AuthResponse>("/auth/login", {
-      method: "POST",
+    return request<AuthResponse>('/auth/login', {
+      method: 'POST',
       body: input,
     });
   },
 
   register(input: RegisterInput) {
-    return request<AuthResponse>("/auth/register", {
-      method: "POST",
+    return request<AuthResponse>('/auth/register', {
+      method: 'POST',
       body: input,
     });
   },
 
   logout() {
-    return request<{ message: string }>("/auth/logout", {
-      method: "POST",
+    return request<{ message: string }>('/auth/logout', {
+      method: 'POST',
     });
   },
 };

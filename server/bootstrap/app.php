@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsNotRestricted;
+use App\Http\Middleware\OptionalSanctumAuthentication;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,7 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'optional.sanctum' => \App\Http\Middleware\OptionalSanctumAuthentication::class,
+            'optional.sanctum' => OptionalSanctumAuthentication::class,
+            'role' => EnsureUserHasRole::class,
+            'admin' => EnsureUserIsAdmin::class,
+            'not.restricted' => EnsureUserIsNotRestricted::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

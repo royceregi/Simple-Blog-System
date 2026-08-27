@@ -1,10 +1,10 @@
-import { createContext } from "react";
+import { createContext } from 'react';
 
-import type { ThemeMode } from "@/lib/theme-storage";
+import type { ThemeMode } from '@/lib/theme-storage';
 
 export interface ThemeContextValue {
   theme: ThemeMode;
-  resolvedTheme: "light" | "dark";
+  resolvedTheme: 'light' | 'dark';
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
 }

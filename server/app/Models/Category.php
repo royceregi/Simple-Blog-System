@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @method void update(array $attributes = [])
  * @method void delete()
  * @method \Illuminate\Database\Eloquent\Relations\HasMany hasMany(string $related, ?string $foreignKey = null)
+ *
  * @property int $id
  */
 class Category extends Model

@@ -4,15 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Simple Blog System</title>
+    <meta
+      name="description"
+      content="Loreva is a modern knowledge-sharing platform where people can discover, write, publish, and preserve articles on topics they care about."
+    />
+    <meta name="theme-color" content="#FAFAF7" />
+    <title>Loreva — Where knowledge lives.</title>
     <script>
       (function () {
-        var stored = localStorage.getItem("sbs_theme");
-        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var useDark = stored === "dark" || (stored !== "light" && prefersDark);
+        var stored = localStorage.getItem('sbs_theme');
+        var prefersDark = window.matchMedia(
+          '(prefers-color-scheme: dark)'
+        ).matches;
+        var useDark = stored === 'dark' || (stored !== 'light' && prefersDark);
 
         if (useDark) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.classList.add('dark');
+          var themeColor = document.querySelector('meta[name="theme-color"]');
+          if (themeColor) themeColor.setAttribute('content', '#0D0D0F');
         }
       })();
     </script>

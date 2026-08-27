@@ -30,7 +30,7 @@ class AuthController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'role' => 'user',
+            'role' => User::ROLE_USER,
         ]);
 
         $token = $user->createToken('api-token')->plainTextToken;
@@ -56,6 +56,10 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json(['message' => 'Invalid credentials'], 401);
+        }
+
+        if ($user->isRestricted()) {
+            return response()->json(['message' => 'This account has been restricted.'], 403);
         }
 
         $token = $user->createToken('api-token')->plainTextToken;

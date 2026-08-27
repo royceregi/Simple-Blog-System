@@ -1,17 +1,17 @@
-import { ArrowRight, Filter, Search, Table2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { ArrowRight, Filter, Search, Table2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 interface AdminSectionPageProps {
   title: string;
@@ -35,7 +35,7 @@ export function AdminSectionPage({
   primaryActionHref,
   rows,
 }: AdminSectionPageProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
 
   const visibleRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -45,7 +45,7 @@ export function AdminSectionPage({
         return true;
       }
 
-      return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ""}`
+      return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ''}`
         .toLowerCase()
         .includes(normalizedQuery);
     });
@@ -76,7 +76,7 @@ export function AdminSectionPage({
                 <Link to={primaryActionHref}>{primaryActionLabel}</Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link to="/admin">
+                <Link to="/dashboard">
                   Back to overview
                   <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -152,21 +152,21 @@ export function AdminSectionPage({
                     <td className="px-4 py-4">
                       <Badge
                         variant={
-                          row.status === "Active"
-                            ? "success"
-                            : row.status === "Pinned" ||
-                                row.status === "Resolved"
-                              ? "soft"
-                              : row.status === "Flagged"
-                                ? "warning"
-                                : "secondary"
+                          row.status === 'Active'
+                            ? 'success'
+                            : row.status === 'Pinned' ||
+                                row.status === 'Resolved'
+                              ? 'soft'
+                              : row.status === 'Flagged'
+                                ? 'warning'
+                                : 'secondary'
                         }
                       >
                         {row.status}
                       </Badge>
                     </td>
                     <td className="px-4 py-4 text-muted-foreground">
-                      {row.metric ?? "—"}
+                      {row.metric ?? '—'}
                     </td>
                   </tr>
                 ))}
@@ -203,13 +203,13 @@ export function AdminSectionPage({
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant={
-                    row.status === "Active"
-                      ? "success"
-                      : row.status === "Pinned" || row.status === "Resolved"
-                        ? "soft"
-                        : row.status === "Flagged"
-                          ? "warning"
-                          : "secondary"
+                    row.status === 'Active'
+                      ? 'success'
+                      : row.status === 'Pinned' || row.status === 'Resolved'
+                        ? 'soft'
+                        : row.status === 'Flagged'
+                          ? 'warning'
+                          : 'secondary'
                   }
                 >
                   {row.status}

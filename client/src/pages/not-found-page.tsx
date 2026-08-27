@@ -1,14 +1,14 @@
-import { ArrowLeft, Home } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowLeft, Home } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from '@/components/ui/card';
 
 export function NotFoundPage() {
   return (
@@ -18,7 +18,7 @@ export function NotFoundPage() {
           <CardTitle className="text-4xl">Page not found</CardTitle>
           <CardDescription>
             The route exists in the shell, but this path does not map to a
-            screen yet.
+            Loreva screen yet.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -29,7 +29,7 @@ export function NotFoundPage() {
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link to="/admin">
+            <Link to="/dashboard">
               <ArrowLeft className="h-4 w-4" />
               Go to dashboard
             </Link>

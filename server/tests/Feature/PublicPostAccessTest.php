@@ -24,25 +24,21 @@ class PublicPostAccessTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
-        $this->category = Category::create(['name' => 'Technology']);
+        $this->category = Category::factory()->create(['name' => 'Technology']);
     }
 
     public function test_unauthenticated_index_returns_only_published_posts(): void
     {
-        $published = Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        $published = Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
+            'title' => 'Published post',
         ]);
 
-        Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
+            'title' => 'Draft post',
         ]);
 
         $response = $this->getJson('/api/posts');
@@ -55,10 +51,7 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_show_returns_published_post(): void
     {
-        $published = Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        $published = Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -71,10 +64,7 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_show_returns_not_found_for_draft_post(): void
     {
-        $draft = Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        $draft = Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -98,18 +88,12 @@ class PublicPostAccessTest extends TestCase
 
     public function test_authenticated_index_returns_all_posts(): void
     {
-        Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
 
-        Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -124,10 +108,7 @@ class PublicPostAccessTest extends TestCase
 
     public function test_authenticated_show_returns_draft_post(): void
     {
-        $draft = Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        $draft = Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -143,18 +124,12 @@ class PublicPostAccessTest extends TestCase
 
     public function test_authenticated_index_with_public_scope_returns_only_published_posts(): void
     {
-        Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
 
-        Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -174,7 +149,7 @@ class PublicPostAccessTest extends TestCase
         $categoryResponse->assertOk();
         $categoryResponse->assertJsonPath('0.name', 'Technology');
 
-        $tag = Tag::create(['name' => 'Laravel']);
+        $tag = Tag::factory()->create(['name' => 'Laravel']);
 
         $tagResponse = $this->getJson('/api/tags');
         $tagResponse->assertOk();
@@ -183,15 +158,12 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_can_read_comments_for_published_post(): void
     {
-        $post = Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        $post = Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
 
-        $comment = Comment::create([
+        $comment = Comment::factory()->create([
             'content' => 'Great read!',
             'user_id' => $this->user->id,
             'post_id' => $post->id,
@@ -207,10 +179,7 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_cannot_read_comments_for_draft_post(): void
     {
-        $post = Post::create([
-            'title' => 'Draft post',
-            'content' => 'Hidden content',
-            'status' => Post::STATUS_DRAFT,
+        $post = Post::factory()->draft()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
@@ -222,15 +191,12 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_can_read_likes_for_published_post(): void
     {
-        $post = Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        $post = Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);
 
-        $like = Like::create([
+        $like = Like::factory()->create([
             'user_id' => $this->user->id,
             'post_id' => $post->id,
         ]);
@@ -244,10 +210,7 @@ class PublicPostAccessTest extends TestCase
 
     public function test_unauthenticated_comment_and_like_mutations_return_unauthorized(): void
     {
-        $post = Post::create([
-            'title' => 'Published post',
-            'content' => 'Public content',
-            'status' => Post::STATUS_PUBLISHED,
+        $post = Post::factory()->published()->create([
             'user_id' => $this->user->id,
             'category_id' => $this->category->id,
         ]);

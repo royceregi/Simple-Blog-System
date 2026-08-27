@@ -1,20 +1,14 @@
-import {
-  useCallback,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
-import {
-  AuthContext,
-  type AuthContextValue,
-} from "@/context/auth-context";
+import { AuthContext, type AuthContextValue } from '@/context/auth-context';
 import {
   clearStoredAuth,
   getStoredUser,
   setStoredAuth,
-} from "@/lib/auth-storage";
-import { authApi } from "@/services/auth-api";
+  setStoredUser,
+} from '@/lib/auth-storage';
+import { authApi } from '@/services/auth-api';
+import type { AuthUser } from '@/services/auth-api';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -24,7 +18,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState(() => getStoredUser());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const login = useCallback<AuthContextValue["login"]>(async (input) => {
+  const login = useCallback<AuthContextValue['login']>(async (input) => {
     setIsSubmitting(true);
 
     try {
@@ -36,7 +30,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const register = useCallback<AuthContextValue["register"]>(async (input) => {
+  const register = useCallback<AuthContextValue['register']>(async (input) => {
     setIsSubmitting(true);
 
     try {
@@ -48,7 +42,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const logout = useCallback<AuthContextValue["logout"]>(async () => {
+  const logout = useCallback<AuthContextValue['logout']>(async () => {
     try {
       await authApi.logout();
     } catch {
@@ -59,6 +53,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  const updateSessionUser = useCallback((nextUser: AuthUser) => {
+    setStoredUser(nextUser);
+    setUser(nextUser);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -67,11 +66,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       login,
       register,
       logout,
+      setUser: updateSessionUser,
     }),
-    [user, isSubmitting, login, register, logout],
+    [user, isSubmitting, login, register, logout, updateSessionUser]
   );
 
-  return (
-    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

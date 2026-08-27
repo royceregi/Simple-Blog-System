@@ -1,41 +1,64 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from '@tanstack/react-query';
 
-import { ApiError } from "@/services/http";
-import { blogApi } from "@/services/blog-api";
+import { ApiError } from '@/services/http';
+import { blogApi } from '@/services/blog-api';
 
 export function useBlogFeed() {
   return useQuery({
-    queryKey: ["public", "blog-feed"],
+    queryKey: ['public', 'blog-feed'],
     queryFn: blogApi.getPublicFeed,
   });
 }
 
 export function useFeaturedPosts() {
   return useQuery({
-    queryKey: ["public", "featured-posts"],
+    queryKey: ['public', 'featured-posts'],
     queryFn: blogApi.getFeaturedPosts,
   });
 }
 
 export function usePosts() {
   return useQuery({
-    queryKey: ["public", "posts"],
+    queryKey: ['public', 'posts'],
     queryFn: blogApi.getPublicPosts,
   });
 }
 
-export function useAdminPosts() {
+export function useAdminPosts(enabled = true) {
   return useQuery({
-    queryKey: ["admin-posts"],
-    queryFn: blogApi.getPostRecords,
+    queryKey: ['admin-posts'],
+    queryFn: blogApi.getAdminPostRecords,
+    enabled,
+  });
+}
+
+export function useMyPosts() {
+  return useQuery({
+    queryKey: ['my-posts'],
+    queryFn: blogApi.getMyPostRecords,
   });
 }
 
 export function usePublicPost(postId: number | string) {
   return useQuery({
-    queryKey: ["public", "post", postId],
+    queryKey: ['public', 'post', postId],
     queryFn: () => blogApi.getPublicPost(postId),
-    enabled: postId !== "" && postId !== null && postId !== undefined,
+    enabled: postId !== '' && postId !== null && postId !== undefined,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && error.status === 404) {
+        return false;
+      }
+
+      return failureCount < 1;
+    },
+  });
+}
+
+export function usePublicUser(userId: number | string) {
+  return useQuery({
+    queryKey: ['public', 'user', userId],
+    queryFn: () => blogApi.getPublicUser(userId),
+    enabled: userId !== '' && userId !== null && userId !== undefined,
     retry: (failureCount, error) => {
       if (error instanceof ApiError && error.status === 404) {
         return false;
@@ -48,37 +71,48 @@ export function usePublicPost(postId: number | string) {
 
 export function usePost(postId: number | string) {
   return useQuery({
-    queryKey: ["post", postId],
+    queryKey: ['post', postId],
     queryFn: () => blogApi.getPost(postId),
-    enabled: postId !== "" && postId !== null && postId !== undefined,
+    enabled: postId !== '' && postId !== null && postId !== undefined,
+    retry: (failureCount, error) => {
+      if (
+        error instanceof ApiError &&
+        (error.status === 403 || error.status === 404)
+      ) {
+        return false;
+      }
+
+      return failureCount < 1;
+    },
   });
 }
 
-export function usePostComments(postId: number | string) {
+export function usePostComments(postId: number | string, enabled = true) {
   return useQuery({
-    queryKey: ["public", "post", postId, "comments"],
+    queryKey: ['public', 'post', postId, 'comments'],
     queryFn: () => blogApi.getPostComments(postId),
-    enabled: postId !== "" && postId !== null && postId !== undefined,
+    enabled:
+      enabled && postId !== '' && postId !== null && postId !== undefined,
   });
 }
 
 export function useCategories() {
   return useQuery({
-    queryKey: ["public", "categories"],
+    queryKey: ['public', 'categories'],
     queryFn: blogApi.getPublicCategories,
   });
 }
 
 export function useTags() {
   return useQuery({
-    queryKey: ["public", "tags"],
+    queryKey: ['public', 'tags'],
     queryFn: blogApi.getPublicTags,
   });
 }
 
 export function useComments() {
   return useQuery({
-    queryKey: ["comments"],
+    queryKey: ['comments'],
     queryFn: blogApi.getComments,
     enabled: false,
   });

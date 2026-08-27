@@ -30,13 +30,50 @@ class Post extends Model
 
     public const STATUS_PUBLISHED = 'published';
 
+    /**
+     * Average adult reading speed used for estimated read time.
+     */
+    public const WORDS_PER_MINUTE = 200;
+
     protected $fillable = [
         'title',
         'content',
         'status',
-        'user_id',
         'category_id',
+        'featured_image_url',
+        'read_time_minutes',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Post $post): void {
+            $shouldCompute = $post->read_time_minutes === null
+                || ($post->isDirty('content') && ! $post->isDirty('read_time_minutes'));
+
+            if ($shouldCompute) {
+                $post->read_time_minutes = self::computeReadTimeMinutes($post->content);
+            }
+
+            $post->read_time_minutes = max(1, (int) $post->read_time_minutes);
+        });
+    }
+
+    public static function computeReadTimeMinutes(?string $content): int
+    {
+        $words = preg_split('/\s+/', trim(strip_tags((string) $content)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return max(1, (int) ceil(count($words) / self::WORDS_PER_MINUTE));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'read_time_minutes' => 'integer',
+        ];
+    }
 
     public function user(): BelongsTo
     {

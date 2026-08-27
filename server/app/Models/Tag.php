@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @method void update(array $attributes = [])
  * @method void delete()
  * @method \Illuminate\Database\Eloquent\Relations\BelongsToMany belongsToMany(string $related, ?string $table = null)
+ *
  * @property int $id
  */
 class Tag extends Model

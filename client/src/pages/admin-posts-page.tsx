@@ -9,36 +9,24 @@ import {
   Search,
   Sparkles,
   Trash2,
-} from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { useDeletePost } from "@/hooks/use-blog-mutations";
-import { useAdminPosts } from "@/hooks/use-blog-queries";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useDeletePost } from '@/hooks/use-blog-mutations';
+import { useMyPosts } from '@/hooks/use-blog-queries';
 
-type PostStatus = "Published" | "Draft" | "Scheduled";
-
-function stripHtml(content: string) {
-  return content
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function readTimeFromContent(content: string) {
-  const words = stripHtml(content).split(/\s+/).filter(Boolean).length;
-  return `${Math.max(1, Math.ceil(words / 200))} min`;
-}
+type PostStatus = 'Published' | 'Draft';
 
 interface PostRow {
   id: number;
@@ -46,35 +34,23 @@ interface PostRow {
   category: string;
   status: PostStatus;
   updatedAt: string;
-  reads: string;
+  readTime: string;
   comments: number;
   likes: number;
+  featuredImageUrl?: string | null;
 }
 
-const statusFilters: Array<"All" | PostStatus> = [
-  "All",
-  "Published",
-  "Draft",
-  "Scheduled",
-];
+const statusFilters: Array<'All' | PostStatus> = ['All', 'Published', 'Draft'];
 
 function statusBadgeVariant(status: PostStatus) {
-  if (status === "Published") {
-    return "success" as const;
-  }
-
-  if (status === "Scheduled") {
-    return "soft" as const;
-  }
-
-  return "secondary" as const;
+  return status === 'Published' ? ('success' as const) : ('secondary' as const);
 }
 
 export function AdminPostsPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [activeStatus, setActiveStatus] =
-    useState<(typeof statusFilters)[number]>("All");
-  const { data: posts = [], isLoading, error } = useAdminPosts();
+    useState<(typeof statusFilters)[number]>('All');
+  const { data: posts = [], isLoading, error } = useMyPosts();
   const deletePost = useDeletePost();
 
   const visiblePosts = useMemo(() => {
@@ -85,21 +61,17 @@ export function AdminPostsPage() {
         id: post.id,
         title: post.title,
         category: post.category?.name ?? `Category ${post.category_id}`,
-        status:
-          post.status === "published"
-            ? "Published"
-            : post.status === "draft"
-              ? "Draft"
-              : "Scheduled",
+        status: post.status === 'published' ? 'Published' : 'Draft',
         updatedAt:
-          post.updated_at ?? post.created_at
+          (post.updated_at ?? post.created_at)
             ? new Date(
-                post.updated_at ?? post.created_at ?? "",
+                post.updated_at ?? post.created_at ?? ''
               ).toLocaleDateString()
-            : "Unknown",
-        reads: readTimeFromContent(post.content),
+            : 'Unknown',
+        readTime: `${Math.max(1, post.read_time_minutes ?? 1)} min`,
         comments: post.comments?.length ?? 0,
         likes: post.likes?.length ?? 0,
+        featuredImageUrl: post.featured_image_url,
       }))
       .filter((post) => {
         const matchesQuery =
@@ -108,23 +80,20 @@ export function AdminPostsPage() {
             .toLowerCase()
             .includes(normalizedQuery);
         const matchesStatus =
-          activeStatus === "All" || post.status === activeStatus;
+          activeStatus === 'All' || post.status === activeStatus;
 
         return matchesQuery && matchesStatus;
       });
   }, [activeStatus, posts, query]);
 
   const publishedCount = posts.filter(
-    (post) => post.status === "published",
+    (post) => post.status === 'published'
   ).length;
-  const draftCount = posts.filter((post) => post.status === "draft").length;
-  const scheduledCount = posts.filter(
-    (post) => post.status !== "published" && post.status !== "draft",
-  ).length;
+  const draftCount = posts.filter((post) => post.status === 'draft').length;
 
   const handleDelete = async (postId: number) => {
     const shouldDelete = window.confirm(
-      "Delete this post? This will remove the content and related records.",
+      'Delete this post? This will remove the content and related records.'
     );
 
     if (!shouldDelete) {
@@ -144,51 +113,45 @@ export function AdminPostsPage() {
               className="w-fit gap-2 px-4 py-1.5 uppercase tracking-[0.22em]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Phase 4 admin workspace
+              Your articles
             </Badge>
             <div className="space-y-4">
               <CardTitle className="max-w-3xl text-4xl leading-tight md:text-5xl">
-                Manage posts with the same structure the API will use.
+                Manage only the stories you write.
               </CardTitle>
               <CardDescription className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-                This screen gives the posts area a real operational layout:
-                search, filters, action buttons, and a table that can be wired
-                to Laravel mutations next.
+                Drafts and published articles appear here for your account.
+                Other creators&apos; work stays private to them.
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3 pt-2">
               <Button asChild size="lg">
-                <Link to="/admin/posts/new">
+                <Link to="/dashboard/posts/new">
                   <Plus className="h-4 w-4" />
-                  New post
+                  New article
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link to="/admin">
+                <Link to="/dashboard">
                   <ArrowRight className="h-4 w-4" />
-                  Back to dashboard
+                  Back to overview
                 </Link>
               </Button>
             </div>
           </CardHeader>
         </Card>
 
-        <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           {[
             {
-              label: "Published",
+              label: 'Published',
               value: publishedCount,
-              detail: "Ready for readers",
+              detail: 'Live on the public feed',
             },
             {
-              label: "Drafts",
+              label: 'Drafts',
               value: draftCount,
-              detail: "Waiting for review",
-            },
-            {
-              label: "Scheduled",
-              value: scheduledCount,
-              detail: "Queued for release",
+              detail: 'Visible only to you',
             },
           ].map((metric) => (
             <Card
@@ -213,7 +176,7 @@ export function AdminPostsPage() {
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-11"
-              placeholder="Search posts, categories, or statuses"
+              placeholder="Search your titles or categories"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -223,7 +186,7 @@ export function AdminPostsPage() {
             {statusFilters.map((filter) => (
               <Button
                 key={filter}
-                variant={filter === activeStatus ? "default" : "outline"}
+                variant={filter === activeStatus ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setActiveStatus(filter)}
               >
@@ -238,26 +201,25 @@ export function AdminPostsPage() {
       {error ? (
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardContent className="p-6 text-sm text-destructive">
-            Failed to load posts.{" "}
+            Failed to load your posts.{' '}
             {error instanceof Error
               ? error.message
-              : "Check the API connection."}
+              : 'Check the API connection.'}
           </CardContent>
         </Card>
       ) : null}
 
       <Card className="border-border/70 bg-card/90 shadow-soft">
         <CardHeader>
-          <CardTitle className="text-2xl">Posts table</CardTitle>
+          <CardTitle className="text-2xl">My posts</CardTitle>
           <CardDescription>
-            A table-first layout is ready for sorting, row actions, and CRUD
-            wiring.
+            Edit, publish, or delete articles from your creator workspace.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
             <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-              Loading posts from the API...
+              Loading your posts...
             </div>
           ) : null}
           <div className="overflow-x-auto rounded-3xl border border-border bg-background">
@@ -279,13 +241,25 @@ export function AdminPostsPage() {
                     className="align-top transition-colors hover:bg-muted/30"
                   >
                     <td className="px-4 py-4">
-                      <div className="space-y-1">
-                        <p className="font-medium text-foreground">
-                          {post.title}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Post #{post.id}
-                        </p>
+                      <div className="flex gap-3">
+                        <div className="hidden h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-muted sm:block">
+                          {post.featuredImageUrl ? (
+                            <img
+                              src={post.featuredImageUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="space-y-1">
+                          <p className="font-medium text-foreground">
+                            {post.title}
+                          </p>
+                          <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock3 className="h-3 w-3" />
+                            {post.readTime} read
+                          </p>
+                        </div>
                       </div>
                     </td>
                     <td className="px-4 py-4 text-muted-foreground">
@@ -300,12 +274,9 @@ export function AdminPostsPage() {
                       {post.updatedAt}
                     </td>
                     <td className="px-4 py-4 text-muted-foreground">
-                      <div className="space-y-1">
-                        <p>{post.reads} reads</p>
-                        <p>
-                          {post.comments} comments · {post.likes} likes
-                        </p>
-                      </div>
+                      <p>
+                        {post.comments} comments · {post.likes} likes
+                      </p>
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex flex-wrap gap-2">
@@ -313,7 +284,7 @@ export function AdminPostsPage() {
                           <Link to={`/posts/${post.id}`}>View</Link>
                         </Button>
                         <Button asChild variant="outline" size="sm">
-                          <Link to={`/admin/posts/${post.id}/edit`}>
+                          <Link to={`/dashboard/posts/${post.id}/edit`}>
                             <MoreHorizontal className="h-4 w-4" />
                             Edit
                           </Link>
@@ -336,9 +307,16 @@ export function AdminPostsPage() {
             </table>
           </div>
 
-          {visiblePosts.length === 0 ? (
+          {!isLoading && visiblePosts.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-              No posts match the current search or status filter.
+              No posts match the current search or status filter.{' '}
+              <Link
+                to="/dashboard/posts/new"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Write your first article
+              </Link>
+              .
             </div>
           ) : null}
         </CardContent>
@@ -349,37 +327,35 @@ export function AdminPostsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-2xl">
               <CalendarDays className="h-5 w-5 text-primary" />
-              Workflow notes
+              Workspace tips
             </CardTitle>
             <CardDescription>
-              This panel tracks the exact UI pieces the next mutation step
-              should connect.
+              Keep drafts private until you are ready to publish.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
               <CheckCircle2 className="h-4 w-4 text-primary" />
-              Sorting and filtering are ready for query hooks.
+              Cover images and tags improve discovery on the public feed.
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
               <Clock3 className="h-4 w-4 text-primary" />
-              Create and edit forms can be added as dialogs or separate routes.
+              Read time is calculated automatically from your content.
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardHeader>
-            <CardTitle className="text-2xl">Next prep</CardTitle>
+            <CardTitle className="text-2xl">Ownership</CardTitle>
             <CardDescription>
-              Phase 4 can continue from here with real data mutations and
-              row-level actions.
+              Cross-creator edits are blocked by the API with a 403 response.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>1. Connect the posts table to the API list endpoint.</p>
-            <p>2. Add a dialog or route for create and edit forms.</p>
-            <p>3. Add delete confirmation and cache invalidation.</p>
+            <p>1. This list is loaded from `GET /api/me/posts`.</p>
+            <p>2. Update and delete only succeed for articles you own.</p>
+            <p>3. Published edits appear on the public feed after save.</p>
           </CardContent>
         </Card>
       </section>

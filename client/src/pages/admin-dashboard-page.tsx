@@ -5,123 +5,136 @@ import {
   Clock3,
   Files,
   MessageSquareWarning,
-} from "lucide-react";
-import { useMemo } from "react";
-import { Link } from "react-router-dom";
+} from 'lucide-react';
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from '@/components/ui/card';
 import {
   useAdminCategories,
   useAdminComments,
   useAdminLikes,
   useAdminTags,
-} from "@/hooks/use-admin-resource-queries";
-import { useAdminPosts } from "@/hooks/use-blog-queries";
+} from '@/hooks/use-admin-resource-queries';
+import { useAuth } from '@/hooks/use-auth';
+import { useMyPosts } from '@/hooks/use-blog-queries';
+import { isAdmin } from '@/lib/roles';
 
 function formatCount(value: number) {
-  return new Intl.NumberFormat("en", { notation: "compact" }).format(value);
+  return new Intl.NumberFormat('en', { notation: 'compact' }).format(value);
 }
 
 export function AdminDashboardPage() {
-  const { data: posts = [], isLoading: postsLoading } = useAdminPosts();
+  const { user } = useAuth();
+  const admin = isAdmin(user?.role);
+  const { data: posts = [], isLoading: postsLoading } = useMyPosts();
   const { data: categories = [], isLoading: categoriesLoading } =
-    useAdminCategories();
-  const { data: tags = [], isLoading: tagsLoading } = useAdminTags();
+    useAdminCategories(admin);
+  const { data: tags = [], isLoading: tagsLoading } = useAdminTags(admin);
   const { data: comments = [], isLoading: commentsLoading } =
-    useAdminComments();
-  const { data: likes = [], isLoading: likesLoading } = useAdminLikes();
+    useAdminComments(admin);
+  const { data: likes = [], isLoading: likesLoading } = useAdminLikes(admin);
 
   const isLoading =
     postsLoading ||
-    categoriesLoading ||
-    tagsLoading ||
-    commentsLoading ||
-    likesLoading;
+    (admin &&
+      (categoriesLoading || tagsLoading || commentsLoading || likesLoading));
 
-  const metrics = useMemo(
-    () => [
+  const metrics = useMemo(() => {
+    const base = [
       {
-        label: "Published posts",
+        label: 'Your published',
         value: formatCount(
-          posts.filter((post) => post.status === "published").length,
+          posts.filter((post) => post.status === 'published').length
         ),
         detail: `${formatCount(
-          posts.filter((post) => post.status === "draft").length,
+          posts.filter((post) => post.status === 'draft').length
         )} drafts waiting`,
       },
       {
-        label: "Open comments",
-        value: formatCount(comments.length),
-        detail: `${formatCount(
-          comments.filter((comment) => comment.body.trim().length > 0).length,
-        )} live records loaded`,
+        label: 'Your articles',
+        value: formatCount(posts.length),
+        detail: 'Owned by your account',
       },
+    ];
+
+    if (!admin) {
+      return base;
+    }
+
+    return [
+      ...base,
       {
-        label: "Categories",
+        label: 'Categories',
         value: formatCount(categories.length),
         detail: `${formatCount(tags.length)} tags available`,
       },
       {
-        label: "Likes tracked",
-        value: formatCount(likes.length),
-        detail: "Updated from the live API",
+        label: 'Platform comments',
+        value: formatCount(comments.length),
+        detail: `${formatCount(likes.length)} likes tracked`,
       },
-    ],
-    [categories.length, comments, likes.length, posts, tags.length],
-  );
+    ];
+  }, [
+    admin,
+    categories.length,
+    comments.length,
+    likes.length,
+    posts,
+    tags.length,
+  ]);
 
   const tasks = useMemo(() => {
     const items: string[] = [];
 
     if (posts.length === 0) {
-      items.push("Create the first published post");
-    } else if (posts.some((post) => post.status === "draft")) {
-      items.push("Review draft posts and schedule publication");
-    }
-
-    if (comments.length === 0) {
-      items.push("No comments yet, so moderation will appear here later");
+      items.push('Write and publish your first article');
+    } else if (posts.some((post) => post.status === 'draft')) {
+      items.push('Review your drafts and publish when ready');
     } else {
-      items.push("Review incoming comments for moderation updates");
+      items.push('Keep writing — your published work is live');
     }
 
-    if (categories.length === 0 || tags.length === 0) {
-      items.push("Complete taxonomy setup for categories and tags");
-    }
-
-    if (likes.length > 0) {
-      items.push("Monitor engagement trends in the likes overview");
+    if (admin) {
+      if (categories.length === 0 || tags.length === 0) {
+        items.push('Complete taxonomy setup for categories and tags');
+      }
+      if (comments.length > 0) {
+        items.push('Review comments for moderation updates');
+      }
+    } else {
+      items.push('Add a cover image and tags before publishing');
     }
 
     return items.slice(0, 3);
-  }, [categories.length, comments.length, likes.length, posts, tags.length]);
+  }, [admin, categories.length, comments.length, posts, tags.length]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-3">
           <Badge variant="soft" className="w-fit">
-            Dashboard overview
+            Creator overview
           </Badge>
           <h2 className="font-display text-4xl leading-tight md:text-5xl">
-            A calm control room for the blog system.
+            Your isolated workspace for writing and publishing.
           </h2>
           <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-            This screen sets the admin pattern: metrics, recent activity, and
-            clear entry points into content management.
+            Track your drafts, publish when ready, and keep other creators&apos;
+            work out of your queue.
           </p>
         </div>
         <Button asChild>
-          <Link to="/admin/posts">
-            Open posts manager
+          <Link to="/dashboard/posts">
+            Open my posts
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
@@ -149,16 +162,16 @@ export function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-2xl">
               <Files className="h-5 w-5 text-primary" />
-              Recent work queue
+              Next actions
             </CardTitle>
             <CardDescription>
-              Content tasks are grouped here before real data replaces them.
+              Suggestions based on your current library.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             {isLoading ? (
               <div className="rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-3">
-                Loading live dashboard data...
+                Loading workspace data...
               </div>
             ) : null}
             {tasks.map((task) => (
@@ -177,18 +190,28 @@ export function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-2xl">
               <BarChart3 className="h-5 w-5 text-primary" />
-              Operational notes
+              Workspace notes
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-muted-foreground">
             <p className="inline-flex items-center gap-2">
               <Clock3 className="h-4 w-4" />
-              Freshness: query hooks in phase 5
+              Post list is scoped to your account via `/api/me/posts`.
             </p>
             <p className="inline-flex items-center gap-2">
               <MessageSquareWarning className="h-4 w-4" />
-              Moderation tools in phase 4
+              {admin
+                ? 'Admin tools for taxonomy and moderation are in the sidebar.'
+                : 'Taxonomy and moderation tools stay admin-only.'}
             </p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/dashboard/posts/new">Write an article</Link>
+            </Button>
+            {admin ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/dashboard/moderation/posts">Moderate posts</Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       </section>

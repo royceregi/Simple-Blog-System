@@ -1,4 +1,4 @@
-import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowDown,
   ArrowLeft,
@@ -15,23 +15,23 @@ import {
   Search,
   Table2,
   Trash2,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { z } from "zod";
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { z } from 'zod';
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   useCreateCategory,
   useCreateComment,
@@ -45,7 +45,7 @@ import {
   useUpdateComment,
   useUpdateLike,
   useUpdateTag,
-} from "@/hooks/use-admin-resource-mutations";
+} from '@/hooks/use-admin-resource-mutations';
 import {
   useAdminCategories,
   useAdminCategoryRecord,
@@ -55,12 +55,12 @@ import {
   useAdminLikes,
   useAdminTagRecord,
   useAdminTags,
-} from "@/hooks/use-admin-resource-queries";
+} from '@/hooks/use-admin-resource-queries';
 import {
   ApiError,
   getApiErrorDetails,
   getApiErrorMessage,
-} from "@/services/http";
+} from '@/services/http';
 
 type ResourceRow = {
   id: number;
@@ -70,7 +70,7 @@ type ResourceRow = {
   metric?: string;
 };
 
-type FeedbackTone = "success" | "error" | "info";
+type FeedbackTone = 'success' | 'error' | 'info';
 
 type FeedbackMessage = {
   tone: FeedbackTone;
@@ -78,44 +78,44 @@ type FeedbackMessage = {
   details?: string[];
 };
 
-type SortField = "name" | "detail" | "status" | "metric";
+type SortField = 'name' | 'detail' | 'status' | 'metric';
 
-type SortDirection = "asc" | "desc";
+type SortDirection = 'asc' | 'desc';
 
 function formatDate(value?: string) {
   if (!value) {
-    return "Recent";
+    return 'Recent';
   }
 
   return new Date(value).toLocaleDateString();
 }
 
 function renderStatusBadge(status: string) {
-  if (status === "Active" || status === "Published") {
-    return "success" as const;
+  if (status === 'Active' || status === 'Published') {
+    return 'success' as const;
   }
 
-  if (status === "Pinned" || status === "Resolved") {
-    return "soft" as const;
+  if (status === 'Pinned' || status === 'Resolved') {
+    return 'soft' as const;
   }
 
-  if (status === "Flagged") {
-    return "warning" as const;
+  if (status === 'Flagged') {
+    return 'warning' as const;
   }
 
-  return "secondary" as const;
+  return 'secondary' as const;
 }
 
 function compareValue(a: string, b: string) {
-  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 }
 
 function getSortIcon(direction: SortDirection | null) {
-  if (direction === "asc") {
+  if (direction === 'asc') {
     return ArrowUp;
   }
 
-  if (direction === "desc") {
+  if (direction === 'desc') {
     return ArrowDown;
   }
 
@@ -123,29 +123,29 @@ function getSortIcon(direction: SortDirection | null) {
 }
 
 function getFeedbackStyles(tone: FeedbackTone) {
-  if (tone === "success") {
+  if (tone === 'success') {
     return {
-      wrapper: "border-success/20 bg-success/10 text-success-foreground",
-      icon: "text-success",
+      wrapper: 'border-success/20 bg-success/10 text-success-foreground',
+      icon: 'text-success',
     };
   }
 
-  if (tone === "error") {
+  if (tone === 'error') {
     return {
-      wrapper: "border-destructive/20 bg-destructive/10 text-destructive",
-      icon: "text-destructive",
+      wrapper: 'border-destructive/20 bg-destructive/10 text-destructive',
+      icon: 'text-destructive',
     };
   }
 
   return {
-    wrapper: "border-border bg-muted/40 text-foreground",
-    icon: "text-primary",
+    wrapper: 'border-border bg-muted/40 text-foreground',
+    icon: 'text-primary',
   };
 }
 
 function FeedbackBanner({ message }: { message: FeedbackMessage }) {
   const styles = getFeedbackStyles(message.tone);
-  const Icon = message.tone === "error" ? CircleAlert : CheckCircle2;
+  const Icon = message.tone === 'error' ? CircleAlert : CheckCircle2;
 
   return (
     <div
@@ -171,20 +171,20 @@ function getErrorFeedback(error: unknown, fallbackMessage: string) {
     const details = getApiErrorDetails(error.payload);
 
     return {
-      tone: "error" as const,
+      tone: 'error' as const,
       message:
         error.status === 422 && details.length > 0
-          ? "Validation failed. Review the details below."
+          ? 'Validation failed. Review the details below.'
           : getApiErrorMessage(error, fallbackMessage),
       details,
     };
   }
 
   if (error instanceof Error) {
-    return { tone: "error" as const, message: error.message };
+    return { tone: 'error' as const, message: error.message };
   }
 
-  return { tone: "error" as const, message: fallbackMessage };
+  return { tone: 'error' as const, message: fallbackMessage };
 }
 
 function DeleteConfirmationDialog({
@@ -206,14 +206,14 @@ function DeleteConfirmationDialog({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         onCancel();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onCancel]);
 
   if (!open || !row) {
@@ -252,7 +252,7 @@ function DeleteConfirmationDialog({
             Cancel
           </Button>
           <Button variant="destructive" onClick={onConfirm} disabled={loading}>
-            {loading ? "Deleting..." : "Delete"}
+            {loading ? 'Deleting...' : 'Delete'}
           </Button>
         </div>
       </div>
@@ -283,22 +283,22 @@ function ResourceListShell({
   onDelete: (row: ResourceRow) => Promise<void>;
   onEditHref: (row: ResourceRow) => string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [sortField, setSortField] = useState<SortField>("name");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortField, setSortField] = useState<SortField>('name');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ResourceRow | null>(null);
 
   const noticeFeedback = notice
-    ? { tone: "success" as const, message: notice }
+    ? { tone: 'success' as const, message: notice }
     : null;
 
   const availableStatuses = useMemo(
     () => Array.from(new Set(rows.map((row) => row.status))).sort(compareValue),
-    [rows],
+    [rows]
   );
 
   const visibleRows = useMemo(() => {
@@ -306,7 +306,7 @@ function ResourceListShell({
 
     return rows
       .filter((row) => {
-        if (statusFilter !== "all" && row.status !== statusFilter) {
+        if (statusFilter !== 'all' && row.status !== statusFilter) {
           return false;
         }
 
@@ -314,16 +314,16 @@ function ResourceListShell({
           return true;
         }
 
-        return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ""}`
+        return `${row.name} ${row.detail} ${row.status} ${row.metric ?? ''}`
           .toLowerCase()
           .includes(normalizedQuery);
       })
       .sort((left, right) => {
-        const leftValue = String(left[sortField] ?? "");
-        const rightValue = String(right[sortField] ?? "");
+        const leftValue = String(left[sortField] ?? '');
+        const rightValue = String(right[sortField] ?? '');
         const comparison = compareValue(leftValue, rightValue);
 
-        return sortDirection === "asc" ? comparison : -comparison;
+        return sortDirection === 'asc' ? comparison : -comparison;
       });
   }, [query, rows, sortDirection, sortField, statusFilter]);
 
@@ -332,7 +332,7 @@ function ResourceListShell({
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedRows = visibleRows.slice(
     (safeCurrentPage - 1) * pageSize,
-    safeCurrentPage * pageSize,
+    safeCurrentPage * pageSize
   );
 
   useEffect(() => {
@@ -355,12 +355,12 @@ function ResourceListShell({
         type="button"
         onClick={() => {
           if (active) {
-            setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+            setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
             return;
           }
 
           setSortField(field);
-          setSortDirection("asc");
+          setSortDirection('asc');
         }}
       >
         {label}
@@ -375,15 +375,15 @@ function ResourceListShell({
     try {
       await onDelete(row);
       setFeedback({
-        tone: "success",
+        tone: 'success',
         message: `${row.name} was deleted successfully.`,
       });
     } catch (submissionError) {
       setFeedback(
         getErrorFeedback(
           submissionError,
-          `Failed to delete ${row.name}. Please try again.`,
-        ),
+          `Failed to delete ${row.name}. Please try again.`
+        )
       );
     } finally {
       setDeletingId(null);
@@ -419,7 +419,7 @@ function ResourceListShell({
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link to="/admin">
+                <Link to="/dashboard">
                   <ArrowRight className="h-4 w-4" />
                   Back to overview
                 </Link>
@@ -545,7 +545,7 @@ function ResourceListShell({
                       </Badge>
                     </td>
                     <td className="px-4 py-4 text-muted-foreground">
-                      {row.metric ?? "—"}
+                      {row.metric ?? '—'}
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex flex-wrap gap-2">
@@ -579,12 +579,12 @@ function ResourceListShell({
           {visibleRows.length > 0 ? (
             <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-muted-foreground">
-                Showing{" "}
+                Showing{' '}
                 {Math.min(
                   visibleRows.length,
-                  (safeCurrentPage - 1) * pageSize + 1,
+                  (safeCurrentPage - 1) * pageSize + 1
                 )}
-                -{Math.min(safeCurrentPage * pageSize, visibleRows.length)} of{" "}
+                -{Math.min(safeCurrentPage * pageSize, visibleRows.length)} of{' '}
                 {visibleRows.length}
               </p>
               <div className="flex items-center gap-2">
@@ -608,7 +608,7 @@ function ResourceListShell({
                   disabled={safeCurrentPage === totalPages}
                   onClick={() =>
                     setCurrentPage((current) =>
-                      Math.min(totalPages, current + 1),
+                      Math.min(totalPages, current + 1)
                     )
                   }
                 >
@@ -665,7 +665,7 @@ function ResourceFormShell({
         ? Register
         : never
       : never;
-    control: ReturnType<typeof useForm>["control"];
+    control: ReturnType<typeof useForm>['control'];
     errors: Record<string, { message?: string }>;
     categories?: Array<{ id: number; name: string }>;
     loadingLabel?: string;
@@ -674,7 +674,7 @@ function ResourceFormShell({
   const navigate = useNavigate();
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
   const noticeFeedback = notice
-    ? { tone: "success" as const, message: notice }
+    ? { tone: 'success' as const, message: notice }
     : null;
 
   const form = useForm<Record<string, unknown>>({
@@ -687,12 +687,12 @@ function ResourceFormShell({
       navigate(backHref, { state: { notice: defaultNotice } });
     } catch (submissionError) {
       if (submissionError instanceof ApiError) {
-        setFeedback({ tone: "error", message: submissionError.message });
+        setFeedback({ tone: 'error', message: submissionError.message });
         return;
       }
 
       setFeedback({
-        tone: "error",
+        tone: 'error',
         message: `Failed to save ${entityLabel.toLowerCase()}. Please try again.`,
       });
     }
@@ -756,7 +756,7 @@ function ResourceFormShell({
         <FeedbackBanner
           message={getErrorFeedback(
             error,
-            `Failed to load ${entityLabel.toLowerCase()}. Please try again.`,
+            `Failed to load ${entityLabel.toLowerCase()}. Please try again.`
           )}
         />
       ) : null}
@@ -788,7 +788,7 @@ function ResourceFormShell({
                   disabled={form.formState.isSubmitting}
                 >
                   <Save className="h-4 w-4" />
-                  {form.formState.isSubmitting ? "Saving..." : submitLabel}
+                  {form.formState.isSubmitting ? 'Saving...' : submitLabel}
                 </Button>
                 <Button asChild variant="outline">
                   <Link to={backHref}>Cancel</Link>
@@ -803,13 +803,13 @@ function ResourceFormShell({
 }
 
 const nameSchema = z.object({
-  name: z.string().min(2, "Name is required."),
+  name: z.string().min(2, 'Name is required.'),
 });
 
 const commentSchema = z.object({
-  content: z.string().min(3, "Content is required."),
-  userId: z.number().int().positive("User ID is required."),
-  postId: z.number().int().positive("Post ID is required."),
+  content: z.string().min(3, 'Content is required.'),
+  userId: z.number().int().positive('User ID is required.'),
+  postId: z.number().int().positive('Post ID is required.'),
 });
 
 function useResourceNotice() {
@@ -825,20 +825,20 @@ export function AdminCategoriesPage() {
   return (
     <ResourceListShell
       title="Categories management"
-      description="Organize the blog taxonomy and keep the navigation clean."
+      description="Organize taxonomy so readers can discover knowledge by topic."
       entityLabel="Categories"
-      createHref="/admin/categories/new"
+      createHref="/dashboard/categories/new"
       rows={categories.map((category) => ({
         id: category.id,
         name: category.name,
         detail: category.description,
-        status: "Active",
+        status: 'Active',
         metric: `${category.postCount} posts`,
       }))}
       loading={isLoading}
       error={error as Error | null}
       notice={notice}
-      onEditHref={(row) => `/admin/categories/${row.id}/edit`}
+      onEditHref={(row) => `/dashboard/categories/${row.id}/edit`}
       onDelete={async (row) => deleteCategory.mutateAsync(row.id)}
     />
   );
@@ -848,16 +848,16 @@ export function AdminCategoryFormPage() {
   const { categoryId } = useParams();
   const isEditing = Boolean(categoryId);
   const { data: category, isLoading } = useAdminCategoryRecord(
-    categoryId ?? "",
+    categoryId ?? ''
   );
   const createCategory = useCreateCategory();
-  const updateCategory = useUpdateCategory(categoryId ?? "");
+  const updateCategory = useUpdateCategory(categoryId ?? '');
   const notice = useResourceNotice();
   const navigate = useNavigate();
 
   const form = useForm<z.infer<typeof nameSchema>>({
     resolver: zodResolver(nameSchema),
-    defaultValues: { name: "" },
+    defaultValues: { name: '' },
   });
 
   useEffect(() => {
@@ -868,17 +868,17 @@ export function AdminCategoryFormPage() {
 
   return (
     <ResourceFormShell
-      title={isEditing ? "Edit category" : "Create category"}
+      title={isEditing ? 'Edit category' : 'Create category'}
       description="Categories are simple name records backed by the Laravel API."
       entityLabel="Categories"
-      backHref="/admin/categories"
-      submitLabel={isEditing ? "Update category" : "Create category"}
+      backHref="/dashboard/categories"
+      submitLabel={isEditing ? 'Update category' : 'Create category'}
       loading={isLoading}
       notice={notice}
       defaultNotice={
         isEditing
-          ? "Category updated successfully."
-          : "Category created successfully."
+          ? 'Category updated successfully.'
+          : 'Category created successfully.'
       }
       onSubmit={async (values) => {
         const payload = values as { name: string };
@@ -887,18 +887,18 @@ export function AdminCategoryFormPage() {
         } else {
           await createCategory.mutateAsync(payload);
         }
-        navigate("/admin/categories", {
+        navigate('/dashboard/categories', {
           state: {
             notice: isEditing
-              ? "Category updated successfully."
-              : "Category created successfully.",
+              ? 'Category updated successfully.'
+              : 'Category created successfully.',
           },
         });
       }}
       renderFields={({ register, errors }) => (
         <div className="space-y-2">
           <label className="text-sm font-medium">Name</label>
-          <Input placeholder="Enter category name" {...register("name")} />
+          <Input placeholder="Enter category name" {...register('name')} />
           {errors.name?.message ? (
             <p className="text-sm text-destructive">{errors.name.message}</p>
           ) : null}
@@ -918,18 +918,18 @@ export function AdminTagsPage() {
       title="Tags management"
       description="Track reusable labels and prepare for filtering and search later."
       entityLabel="Tags"
-      createHref="/admin/tags/new"
+      createHref="/dashboard/tags/new"
       rows={tags.map((tag) => ({
         id: tag.id,
         name: tag.name,
         detail: tag.description,
-        status: "Pinned",
+        status: 'Pinned',
         metric: `${tag.postCount} posts`,
       }))}
       loading={isLoading}
       error={error as Error | null}
       notice={notice}
-      onEditHref={(row) => `/admin/tags/${row.id}/edit`}
+      onEditHref={(row) => `/dashboard/tags/${row.id}/edit`}
       onDelete={async (row) => deleteTag.mutateAsync(row.id)}
     />
   );
@@ -938,14 +938,14 @@ export function AdminTagsPage() {
 export function AdminTagFormPage() {
   const { tagId } = useParams();
   const isEditing = Boolean(tagId);
-  const { data: tag, isLoading } = useAdminTagRecord(tagId ?? "");
+  const { data: tag, isLoading } = useAdminTagRecord(tagId ?? '');
   const createTag = useCreateTag();
-  const updateTag = useUpdateTag(tagId ?? "");
+  const updateTag = useUpdateTag(tagId ?? '');
   const navigate = useNavigate();
 
   const form = useForm<z.infer<typeof nameSchema>>({
     resolver: zodResolver(nameSchema),
-    defaultValues: { name: "" },
+    defaultValues: { name: '' },
   });
 
   useEffect(() => {
@@ -956,14 +956,14 @@ export function AdminTagFormPage() {
 
   return (
     <ResourceFormShell
-      title={isEditing ? "Edit tag" : "Create tag"}
+      title={isEditing ? 'Edit tag' : 'Create tag'}
       description="Tags are reusable labels that help readers filter and discover related posts."
       entityLabel="Tags"
-      backHref="/admin/tags"
-      submitLabel={isEditing ? "Update tag" : "Create tag"}
+      backHref="/dashboard/tags"
+      submitLabel={isEditing ? 'Update tag' : 'Create tag'}
       loading={isLoading}
       defaultNotice={
-        isEditing ? "Tag updated successfully." : "Tag created successfully."
+        isEditing ? 'Tag updated successfully.' : 'Tag created successfully.'
       }
       onSubmit={async (values) => {
         const payload = values as { name: string };
@@ -972,18 +972,18 @@ export function AdminTagFormPage() {
         } else {
           await createTag.mutateAsync(payload);
         }
-        navigate("/admin/tags", {
+        navigate('/dashboard/tags', {
           state: {
             notice: isEditing
-              ? "Tag updated successfully."
-              : "Tag created successfully.",
+              ? 'Tag updated successfully.'
+              : 'Tag created successfully.',
           },
         });
       }}
       renderFields={({ register, errors }) => (
         <div className="space-y-2">
           <label className="text-sm font-medium">Name</label>
-          <Input placeholder="Enter tag name" {...register("name")} />
+          <Input placeholder="Enter tag name" {...register('name')} />
           {errors.name?.message ? (
             <p className="text-sm text-destructive">{errors.name.message}</p>
           ) : null}
@@ -1001,25 +1001,20 @@ export function AdminCommentsPage() {
   return (
     <ResourceListShell
       title="Comments moderation"
-      description="Review discussion activity and prepare moderation actions."
+      description="Review and remove spam or abusive comments across the platform."
       entityLabel="Comments"
-      createHref="/admin/comments/new"
+      createHref="/dashboard/comments/new"
       rows={comments.map((comment) => ({
         id: comment.id,
-        name: comment.author,
-        detail: comment.body,
-        status:
-          comment.status === "published"
-            ? "Published"
-            : comment.status === "flagged"
-              ? "Flagged"
-              : "Pending",
-        metric: formatDate(comment.createdAt),
+        name: comment.user?.name ?? `User ${comment.user_id}`,
+        detail: comment.content,
+        status: 'Published',
+        metric: formatDate(comment.created_at ?? comment.updated_at ?? ''),
       }))}
       loading={isLoading}
       error={error as Error | null}
       notice={notice}
-      onEditHref={(row) => `/admin/comments/${row.id}/edit`}
+      onEditHref={(row) => `/dashboard/comments/${row.id}/edit`}
       onDelete={async (row) => deleteComment.mutateAsync(row.id)}
     />
   );
@@ -1028,14 +1023,14 @@ export function AdminCommentsPage() {
 export function AdminCommentFormPage() {
   const { commentId } = useParams();
   const isEditing = Boolean(commentId);
-  const { data: comment, isLoading } = useAdminCommentRecord(commentId ?? "");
+  const { data: comment, isLoading } = useAdminCommentRecord(commentId ?? '');
   const createComment = useCreateComment();
-  const updateComment = useUpdateComment(commentId ?? "");
+  const updateComment = useUpdateComment(commentId ?? '');
   const navigate = useNavigate();
 
   const form = useForm<z.infer<typeof commentSchema>>({
     resolver: zodResolver(commentSchema),
-    defaultValues: { content: "", userId: 1, postId: 1 },
+    defaultValues: { content: '', userId: 1, postId: 1 },
   });
 
   useEffect(() => {
@@ -1050,16 +1045,16 @@ export function AdminCommentFormPage() {
 
   return (
     <ResourceFormShell
-      title={isEditing ? "Edit comment" : "Create comment"}
+      title={isEditing ? 'Edit comment' : 'Create comment'}
       description="Comments require the author user ID and the post ID they belong to."
       entityLabel="Comments"
-      backHref="/admin/comments"
-      submitLabel={isEditing ? "Update comment" : "Create comment"}
+      backHref="/dashboard/comments"
+      submitLabel={isEditing ? 'Update comment' : 'Create comment'}
       loading={isLoading}
       defaultNotice={
         isEditing
-          ? "Comment updated successfully."
-          : "Comment created successfully."
+          ? 'Comment updated successfully.'
+          : 'Comment created successfully.'
       }
       onSubmit={async (values) => {
         const payload = values as {
@@ -1076,11 +1071,11 @@ export function AdminCommentFormPage() {
             post_id: payload.postId,
           });
         }
-        navigate("/admin/comments", {
+        navigate('/dashboard/comments', {
           state: {
             notice: isEditing
-              ? "Comment updated successfully."
-              : "Comment created successfully.",
+              ? 'Comment updated successfully.'
+              : 'Comment created successfully.',
           },
         });
       }}
@@ -1090,7 +1085,7 @@ export function AdminCommentFormPage() {
             <label className="text-sm font-medium">Content</label>
             <Textarea
               placeholder="Write the comment body"
-              {...register("content")}
+              {...register('content')}
             />
             {errors.content?.message ? (
               <p className="text-sm text-destructive">
@@ -1103,7 +1098,7 @@ export function AdminCommentFormPage() {
             <Input
               type="number"
               min={1}
-              {...register("userId", { valueAsNumber: true })}
+              {...register('userId', { valueAsNumber: true })}
             />
             {errors.userId?.message ? (
               <p className="text-sm text-destructive">
@@ -1116,7 +1111,7 @@ export function AdminCommentFormPage() {
             <Input
               type="number"
               min={1}
-              {...register("postId", { valueAsNumber: true })}
+              {...register('postId', { valueAsNumber: true })}
             />
             {errors.postId?.message ? (
               <p className="text-sm text-destructive">
@@ -1131,8 +1126,8 @@ export function AdminCommentFormPage() {
 }
 
 const likeSchema = z.object({
-  userId: z.number().int().positive("User ID is required."),
-  postId: z.number().int().positive("Post ID is required."),
+  userId: z.number().int().positive('User ID is required.'),
+  postId: z.number().int().positive('Post ID is required.'),
 });
 
 export function AdminLikesPage() {
@@ -1145,18 +1140,18 @@ export function AdminLikesPage() {
       title="Likes overview"
       description="Track engagement signals and surface the content that resonates most."
       entityLabel="Likes"
-      createHref="/admin/likes/new"
+      createHref="/dashboard/likes/new"
       rows={likes.map((like) => ({
         id: like.id,
         name: `User ${like.userId}`,
         detail: `Post ${like.postId}`,
-        status: "Active",
+        status: 'Active',
         metric: formatDate(like.createdAt),
       }))}
       loading={isLoading}
       error={error as Error | null}
       notice={notice}
-      onEditHref={(row) => `/admin/likes/${row.id}/edit`}
+      onEditHref={(row) => `/dashboard/likes/${row.id}/edit`}
       onDelete={async (row) => deleteLike.mutateAsync(row.id)}
     />
   );
@@ -1165,9 +1160,9 @@ export function AdminLikesPage() {
 export function AdminLikeFormPage() {
   const { likeId } = useParams();
   const isEditing = Boolean(likeId);
-  const { data: like, isLoading } = useAdminLikeRecord(likeId ?? "");
+  const { data: like, isLoading } = useAdminLikeRecord(likeId ?? '');
   const createLike = useCreateLike();
-  const updateLike = useUpdateLike(likeId ?? "");
+  const updateLike = useUpdateLike(likeId ?? '');
   const navigate = useNavigate();
 
   const form = useForm<z.infer<typeof likeSchema>>({
@@ -1183,14 +1178,14 @@ export function AdminLikeFormPage() {
 
   return (
     <ResourceFormShell
-      title={isEditing ? "Edit like" : "Create like"}
+      title={isEditing ? 'Edit like' : 'Create like'}
       description="Likes capture user and post references for engagement tracking."
       entityLabel="Likes"
-      backHref="/admin/likes"
-      submitLabel={isEditing ? "Update like" : "Create like"}
+      backHref="/dashboard/likes"
+      submitLabel={isEditing ? 'Update like' : 'Create like'}
       loading={isLoading}
       defaultNotice={
-        isEditing ? "Like updated successfully." : "Like created successfully."
+        isEditing ? 'Like updated successfully.' : 'Like created successfully.'
       }
       onSubmit={async (values) => {
         const payload = values as { userId: number; postId: number };
@@ -1205,11 +1200,11 @@ export function AdminLikeFormPage() {
             post_id: payload.postId,
           });
         }
-        navigate("/admin/likes", {
+        navigate('/dashboard/likes', {
           state: {
             notice: isEditing
-              ? "Like updated successfully."
-              : "Like created successfully.",
+              ? 'Like updated successfully.'
+              : 'Like created successfully.',
           },
         });
       }}
@@ -1220,7 +1215,7 @@ export function AdminLikeFormPage() {
             <Input
               type="number"
               min={1}
-              {...register("userId", { valueAsNumber: true })}
+              {...register('userId', { valueAsNumber: true })}
             />
             {errors.userId?.message ? (
               <p className="text-sm text-destructive">
@@ -1233,7 +1228,7 @@ export function AdminLikeFormPage() {
             <Input
               type="number"
               min={1}
-              {...register("postId", { valueAsNumber: true })}
+              {...register('postId', { valueAsNumber: true })}
             />
             {errors.postId?.message ? (
               <p className="text-sm text-destructive">

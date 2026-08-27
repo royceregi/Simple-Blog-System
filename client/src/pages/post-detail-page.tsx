@@ -1,70 +1,210 @@
 import {
   ArrowLeft,
   CalendarDays,
+  Check,
   Clock3,
-  Link2,
+  Copy,
+  Heart,
   MessageSquare,
   Send,
-  ThumbsUp,
-} from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 
-import { PostListCard } from "@/components/post-list-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { MarkdownBody } from '@/components/markdown-body';
+import { PostListCard } from '@/components/post-list-card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/hooks/use-auth";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
+import {
+  useCreateComment,
+  useCreateLike,
+  useDeleteLike,
+} from '@/hooks/use-blog-mutations';
 import {
   usePostComments,
   usePosts,
   usePublicPost,
-} from "@/hooks/use-blog-queries";
-import { appEnv } from "@/lib/env";
+} from '@/hooks/use-blog-queries';
+import { type BlogPostDetail } from '@/services/blog-api';
+import { getApiErrorMessage } from '@/services/http';
+import { cn } from '@/lib/utils';
 
 function formatPublishedDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatCommentTimestamp(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
 
 export function PostDetailPage() {
-  const { postId = "" } = useParams();
-  const { isAuthenticated } = useAuth();
+  const { postId = '' } = useParams();
+  const queryClient = useQueryClient();
+  const { isAuthenticated, user } = useAuth();
   const {
     data: post,
     isLoading: isPostLoading,
     isError: isPostError,
   } = usePublicPost(postId);
-  const { data: comments = [], isLoading: isCommentsLoading } =
-    usePostComments(postId);
   const { data: allPosts = [] } = usePosts();
+  const createComment = useCreateComment(postId);
+  const createLike = useCreateLike(postId);
+  const deleteLike = useDeleteLike(postId);
+
+  const [commentsOpen, setCommentsOpen] = useState(true);
+  const [commentText, setCommentText] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const { data: comments = [], isLoading: isCommentsLoading } = usePostComments(
+    postId,
+    Boolean(post) && commentsOpen
+  );
 
   const relatedPosts = allPosts
     .filter((item) => item.id !== post?.id && item.category === post?.category)
     .slice(0, 3);
 
-  const handleShare = async () => {
-    const shareData = {
-      title: post?.title ?? appEnv.appName,
-      url: window.location.href,
-    };
+  const myLike = post?.likes.find((like) => like.userId === user?.id);
+  const liked = Boolean(myLike);
+  const likeCount = post?.likeCount ?? 0;
+  const commentCount = Math.max(post?.commentCount ?? 0, comments.length);
+  const isLiking = createLike.isPending || deleteLike.isPending;
+  const isCommenting = createComment.isPending;
 
-    if (navigator.share) {
-      await navigator.share(shareData);
+  const loginHref = `/login?next=${encodeURIComponent(`/posts/${postId}`)}`;
+
+  const invalidatePostData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['public', 'post', postId] }),
+      queryClient.invalidateQueries({
+        queryKey: ['public', 'post', postId, 'comments'],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['public', 'posts'] }),
+      queryClient.invalidateQueries({ queryKey: ['public', 'featured-posts'] }),
+      queryClient.invalidateQueries({ queryKey: ['public', 'blog-feed'] }),
+    ]);
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setActionError('Unable to copy link.');
+    }
+  };
+
+  const handleToggleLike = async () => {
+    if (!post || !isAuthenticated || !user) {
       return;
     }
 
-    await navigator.clipboard.writeText(window.location.href);
+    setActionError(null);
+
+    const previous = queryClient.getQueryData<BlogPostDetail>([
+      'public',
+      'post',
+      postId,
+    ]);
+
+    try {
+      if (myLike) {
+        queryClient.setQueryData<BlogPostDetail>(
+          ['public', 'post', postId],
+          (current) =>
+            current
+              ? {
+                  ...current,
+                  likeCount: Math.max(0, current.likeCount - 1),
+                  likes: current.likes.filter((like) => like.id !== myLike.id),
+                }
+              : current
+        );
+
+        await deleteLike.mutateAsync(myLike.id);
+      } else {
+        const created = await createLike.mutateAsync({ post_id: post.id });
+
+        queryClient.setQueryData<BlogPostDetail>(
+          ['public', 'post', postId],
+          (current) =>
+            current
+              ? {
+                  ...current,
+                  likeCount: current.likeCount + 1,
+                  likes: [
+                    ...current.likes,
+                    { id: created.id, userId: created.user_id },
+                  ],
+                }
+              : current
+        );
+      }
+
+      await invalidatePostData();
+    } catch (error) {
+      if (previous) {
+        queryClient.setQueryData(['public', 'post', postId], previous);
+      }
+      setActionError(getApiErrorMessage(error, 'Unable to update like.'));
+    }
+  };
+
+  const handleSubmitComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!post || !isAuthenticated || !user) {
+      return;
+    }
+
+    const content = commentText.trim();
+    if (!content) {
+      return;
+    }
+
+    setActionError(null);
+
+    try {
+      await createComment.mutateAsync({
+        content,
+        post_id: post.id,
+      });
+      setCommentText('');
+      setCommentsOpen(true);
+      queryClient.setQueryData<BlogPostDetail>(
+        ['public', 'post', postId],
+        (current) =>
+          current
+            ? { ...current, commentCount: current.commentCount + 1 }
+            : current
+      );
+      await invalidatePostData();
+    } catch (error) {
+      setActionError(getApiErrorMessage(error, 'Unable to post comment.'));
+    }
   };
 
   if (isPostLoading) {
@@ -107,9 +247,19 @@ export function PostDetailPage() {
             Back to posts
           </Link>
         </Button>
-        <Button variant="outline" size="sm" className="gap-2" onClick={handleShare}>
-          <Link2 className="h-4 w-4" />
-          Share link
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={handleCopyLink}
+          aria-label={linkCopied ? 'Link copied' : 'Copy link'}
+        >
+          {linkCopied ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          {linkCopied ? 'Link copied' : 'Copy link'}
         </Button>
       </div>
 
@@ -150,7 +300,16 @@ export function PostDetailPage() {
             </CardDescription>
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-5 text-sm text-muted-foreground">
-              <span>{post.author}</span>
+              {post.userId ? (
+                <Link
+                  to={`/users/${post.userId}`}
+                  className="transition-colors hover:text-foreground"
+                >
+                  {post.author}
+                </Link>
+              ) : (
+                <span>{post.author}</span>
+              )}
               <span className="inline-flex items-center gap-2">
                 <CalendarDays className="h-4 w-4" />
                 {formatPublishedDate(post.publishedAt)}
@@ -159,86 +318,137 @@ export function PostDetailPage() {
                 <Clock3 className="h-4 w-4" />
                 {post.readTime}
               </span>
-              <span className="inline-flex items-center gap-2">
-                <MessageSquare className="h-4 w-4" />
-                {post.commentCount} comments
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <ThumbsUp className="h-4 w-4" />
-                {post.likeCount} likes
-              </span>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-6 px-6 pb-8 sm:px-8 sm:pb-10 lg:px-10 lg:pb-12">
-            <div className="space-y-6 whitespace-pre-wrap text-base leading-8 text-foreground/90 sm:text-lg sm:leading-9">
-              {post.content}
-            </div>
-          </CardContent>
-        </Card>
+            <MarkdownBody
+              content={post.content}
+              className="text-base sm:text-lg sm:leading-9"
+            />
 
-        <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardHeader>
-            <CardTitle className="text-2xl">Comments</CardTitle>
-            <CardDescription>
-              Join the discussion below this article.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {isCommentsLoading ? (
-              <div className="space-y-3">
-                <Skeleton className="h-14 w-full rounded-2xl" />
-                <Skeleton className="h-14 w-full rounded-2xl" />
-              </div>
-            ) : comments.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-                No comments yet. Be the first to leave a response.
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {comments.map((comment) => (
-                  <div
-                    key={comment.id}
-                    className="rounded-3xl border border-border bg-muted/30 p-4"
+            <div className="space-y-4 border-t border-border/70 pt-6">
+              <div className="flex flex-wrap items-center gap-2">
+                {isAuthenticated ? (
+                  <Button
+                    type="button"
+                    variant={liked ? 'soft' : 'outline'}
+                    size="sm"
+                    className="gap-2"
+                    disabled={isLiking}
+                    onClick={handleToggleLike}
+                    aria-pressed={liked}
+                    aria-label={liked ? 'Unlike post' : 'Like post'}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="font-medium text-foreground">
-                        {comment.author}
-                      </p>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(comment.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      {comment.body}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
+                    <Heart
+                      className={cn(
+                        'h-4 w-4',
+                        liked && 'fill-current text-primary'
+                      )}
+                    />
+                    <span>{likeCount}</span>
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline" size="sm" className="gap-2">
+                    <Link to={loginHref} aria-label="Sign in to like this post">
+                      <Heart className="h-4 w-4" />
+                      <span>{likeCount}</span>
+                    </Link>
+                  </Button>
+                )}
 
-            {isAuthenticated ? (
-              <form className="space-y-3 rounded-3xl border border-border bg-background p-4 sm:p-5">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Leave a comment</label>
-                  <Input placeholder="Write a thoughtful response" />
-                </div>
-                <Button className="gap-2" type="button">
-                  <Send className="h-4 w-4" />
-                  Submit comment
+                <Button
+                  type="button"
+                  variant={commentsOpen ? 'soft' : 'outline'}
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => setCommentsOpen((open) => !open)}
+                  aria-expanded={commentsOpen}
+                  aria-label={commentsOpen ? 'Hide comments' : 'Show comments'}
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  <span>{commentCount}</span>
                 </Button>
-              </form>
-            ) : (
-              <div className="rounded-3xl border border-border bg-muted/20 p-5 text-sm text-muted-foreground">
-                <p className="font-medium text-foreground">Want to comment?</p>
-                <p className="mt-1">
-                  Sign in to join the conversation.{" "}
-                  <Link to="/login" className="text-primary underline-offset-4 hover:underline">
-                    Sign in
-                  </Link>
-                </p>
               </div>
-            )}
+
+              {actionError ? (
+                <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  {actionError}
+                </div>
+              ) : null}
+
+              {commentsOpen ? (
+                <div className="space-y-4 rounded-3xl border border-border/70 bg-muted/20 p-4 sm:p-5">
+                  {isCommentsLoading ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-14 w-full rounded-2xl" />
+                      <Skeleton className="h-14 w-full rounded-2xl" />
+                    </div>
+                  ) : comments.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No comments yet. Be the first to leave a response.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {comments.map((comment) => (
+                        <div
+                          key={comment.id}
+                          className="rounded-2xl border border-border/70 bg-background/80 p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="font-medium text-foreground">
+                              {comment.author}
+                            </p>
+                            <time
+                              dateTime={comment.createdAt}
+                              className="text-xs text-muted-foreground"
+                            >
+                              {formatCommentTimestamp(comment.createdAt)}
+                            </time>
+                          </div>
+                          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                            {comment.body}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {isAuthenticated ? (
+                    <form
+                      className="flex items-center gap-2"
+                      onSubmit={handleSubmitComment}
+                    >
+                      <Input
+                        value={commentText}
+                        onChange={(event) => setCommentText(event.target.value)}
+                        placeholder="Write a comment..."
+                        aria-label="Comment"
+                        disabled={isCommenting}
+                      />
+                      <Button
+                        type="submit"
+                        size="icon"
+                        disabled={isCommenting || !commentText.trim()}
+                        aria-label="Submit comment"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      <Link
+                        to={loginHref}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        Sign in
+                      </Link>{' '}
+                      to leave a comment or like this article.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
 

@@ -2,25 +2,30 @@ import {
   ArrowRight,
   BookOpen,
   FolderTree,
+  LayoutDashboard,
+  PenLine,
   Sparkles,
   Tag,
-} from "lucide-react";
-import { Link } from "react-router-dom";
+  UserRound,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
 
-import { PostListCard } from "@/components/post-list-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PostListCard } from '@/components/post-list-card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useBlogFeed } from "@/hooks/use-blog-queries";
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
+import { useBlogFeed } from '@/hooks/use-blog-queries';
 
 export function HomePage() {
+  const { isAuthenticated, user } = useAuth();
   const { data, isLoading, isError } = useBlogFeed();
   const featuredPosts = data?.posts ?? [];
   const categories = data?.categories ?? [];
@@ -36,15 +41,18 @@ export function HomePage() {
               className="w-fit gap-2 px-4 py-1.5 uppercase tracking-[0.22em]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Reader feed
+              {isAuthenticated ? 'Your library' : 'Where knowledge lives'}
             </Badge>
             <div className="space-y-4">
               <CardTitle className="max-w-3xl text-4xl leading-tight md:text-6xl">
-                Stories worth reading — no account required.
+                {isAuthenticated
+                  ? `Welcome back${user?.name ? `, ${user.name}` : ''}.`
+                  : 'Loreva — Where knowledge lives.'}
               </CardTitle>
               <CardDescription className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-                Browse published articles, explore archives by category and tag,
-                and share links with anyone. Sign in only when you want to write.
+                {isAuthenticated
+                  ? 'Discover published articles, manage your profile, or open the workspace to write and preserve knowledge.'
+                  : 'Loreva is a modern knowledge-sharing platform where people can discover, write, publish, and preserve articles on topics they care about.'}
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -66,19 +74,47 @@ export function HomePage() {
 
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardHeader>
-            <CardTitle className="text-xl">Start publishing</CardTitle>
+            <CardTitle className="text-xl">
+              {isAuthenticated ? 'Keep writing' : 'Start publishing'}
+            </CardTitle>
             <CardDescription>
-              Creators can sign in to draft, publish, and manage stories from
-              the dashboard.
+              {isAuthenticated
+                ? 'Open the workspace to draft and publish, or update your profile details.'
+                : 'Sign in to write, publish, and preserve articles for anyone to discover.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <Button asChild variant="soft">
-              <Link to="/register">Create a free account</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/login">Sign in to write</Link>
-            </Button>
+            {isAuthenticated ? (
+              <>
+                <Button asChild variant="soft">
+                  <Link to="/dashboard/posts/new">
+                    <PenLine className="h-4 w-4" />
+                    Write a post
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/dashboard">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Open dashboard
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost">
+                  <Link to="/profile">
+                    <UserRound className="h-4 w-4" />
+                    View profile
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button asChild variant="soft">
+                  <Link to="/register">Create a free account</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/login">Sign in to write</Link>
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </section>
@@ -117,7 +153,9 @@ export function HomePage() {
             </CardHeader>
           </Card>
         ) : (
-          featuredPosts.map((post) => <PostListCard key={post.id} post={post} />)
+          featuredPosts.map((post) => (
+            <PostListCard key={post.id} post={post} />
+          ))
         )}
       </section>
 
@@ -134,7 +172,9 @@ export function HomePage() {
                 <Skeleton className="h-9 w-32 rounded-full" />
               </>
             ) : categories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No categories yet.</p>
+              <p className="text-sm text-muted-foreground">
+                No categories yet.
+              </p>
             ) : (
               categories.map((category) => (
                 <Button key={category.id} asChild variant="outline" size="sm">

@@ -1,42 +1,42 @@
-import { Filter, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Filter, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
-import { PostListCard } from "@/components/post-list-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PostListCard } from '@/components/post-list-card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { usePosts } from "@/hooks/use-blog-queries";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { usePosts } from '@/hooks/use-blog-queries';
 
 export function BlogIndexPage() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activeFilter, setActiveFilter] = useState("All posts");
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeFilter, setActiveFilter] = useState('All posts');
   const [requestedPage, setRequestedPage] = useState(1);
   const { data: posts = [], isLoading, isError } = usePosts();
   const postsPerPage = 6;
 
   const filters = useMemo(() => {
     const categories = [...new Set(posts.map((post) => post.category))].sort();
-    return ["All posts", ...categories];
+    return ['All posts', ...categories];
   }, [posts]);
 
   const visiblePosts = useMemo(() => {
     return posts.filter((post) => {
       const matchesSearch =
         searchTerm.trim().length === 0 ||
-        `${post.title} ${post.excerpt} ${post.category} ${post.author} ${post.tags.join(" ")}`
+        `${post.title} ${post.excerpt} ${post.category} ${post.author} ${post.tags.join(' ')}`
           .toLowerCase()
           .includes(searchTerm.toLowerCase());
 
       const matchesFilter =
-        activeFilter === "All posts" || post.category === activeFilter;
+        activeFilter === 'All posts' || post.category === activeFilter;
 
       return matchesSearch && matchesFilter;
     });
@@ -46,7 +46,7 @@ export function BlogIndexPage() {
   const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
   const paginatedPosts = visiblePosts.slice(
     (currentPage - 1) * postsPerPage,
-    currentPage * postsPerPage,
+    currentPage * postsPerPage
   );
 
   return (
@@ -57,10 +57,11 @@ export function BlogIndexPage() {
           Published stories
         </Badge>
         <h1 className="font-display text-4xl leading-tight md:text-5xl">
-          Browse the latest writing and updates.
+          Discover articles on topics people care about.
         </h1>
         <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-          All posts shown here are published and available without signing in.
+          Every article here is published and open to read — no account
+          required.
         </p>
       </div>
 
@@ -82,7 +83,7 @@ export function BlogIndexPage() {
             {filters.map((filter) => (
               <Button
                 key={filter}
-                variant={filter === activeFilter ? "default" : "outline"}
+                variant={filter === activeFilter ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => {
                   setActiveFilter(filter);
@@ -140,8 +141,8 @@ export function BlogIndexPage() {
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              Showing {(currentPage - 1) * postsPerPage + 1} to{" "}
-              {Math.min(currentPage * postsPerPage, visiblePosts.length)} of{" "}
+              Showing {(currentPage - 1) * postsPerPage + 1} to{' '}
+              {Math.min(currentPage * postsPerPage, visiblePosts.length)} of{' '}
               {visiblePosts.length} posts
             </p>
             <div className="flex items-center gap-2">

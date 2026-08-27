@@ -1,9 +1,42 @@
-import { publicRequest, request } from "@/services/http";
+import { publicRequest, request } from '@/services/http';
 
 export interface ApiUser {
   id: number;
   name: string;
   email?: string;
+  role?: string;
+  is_restricted?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  posts_count?: number;
+  posts?: ApiPost[];
+}
+
+export interface AdminUserRecord {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  is_restricted: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface BlogUserProfile {
+  id: number;
+  name: string;
+  email?: string;
+  role?: string;
+  createdAt: string;
+  postsCount: number;
+  posts: BlogPostSummary[];
+}
+
+export interface UpdateUserProfileInput {
+  name: string;
+  email: string;
+  password?: string;
+  password_confirmation?: string;
 }
 
 export interface ApiCategory {
@@ -44,8 +77,9 @@ export type UpdateTagInput = CreateTagInput;
 
 export interface CreateCommentInput {
   content: string;
-  user_id: number;
   post_id: number;
+  /** @deprecated Ignored by API — ownership comes from the auth token. */
+  user_id?: number;
 }
 
 export interface UpdateCommentInput {
@@ -53,8 +87,9 @@ export interface UpdateCommentInput {
 }
 
 export interface CreateLikeInput {
-  user_id: number;
   post_id: number;
+  /** @deprecated Ignored by API — ownership comes from the auth token. */
+  user_id?: number;
 }
 
 export interface UpdateLikeInput {
@@ -65,17 +100,24 @@ export interface UpdateLikeInput {
 export interface CreatePostInput {
   title: string;
   content: string;
-  status: "draft" | "published";
-  user_id: number;
+  status: 'draft' | 'published';
   category_id: number;
+  tag_ids?: number[];
+  featured_image_url?: string | null;
+  read_time_minutes?: number;
+  /** @deprecated Ignored by API — ownership comes from the auth token. */
+  user_id?: number;
 }
 
 export interface UpdatePostInput {
   title?: string;
   content?: string;
-  status?: "draft" | "published";
+  status?: 'draft' | 'published';
   user_id?: number;
   category_id?: number;
+  tag_ids?: number[];
+  featured_image_url?: string | null;
+  read_time_minutes?: number;
 }
 
 export interface ApiLike {
@@ -99,7 +141,7 @@ export interface ApiPost {
   id: number;
   title: string;
   content: string;
-  status: "draft" | "published" | string;
+  status: 'draft' | 'published' | string;
   user_id: number;
   category_id: number;
   created_at?: string;
@@ -118,20 +160,23 @@ export interface BlogPostSummary {
   title: string;
   excerpt: string;
   author: string;
+  authorId?: number;
   category: string;
   tags: string[];
   publishedAt: string;
   readTime: string;
   featuredImageUrl?: string | null;
+  commentCount: number;
+  likeCount: number;
 }
 
 export interface BlogPostDetail extends BlogPostSummary {
   content: string;
-  commentCount: number;
-  likeCount: number;
+  likes: Array<{ id: number; userId: number }>;
   status?: string;
   categoryId?: number;
   userId?: number;
+  tagIds: number[];
 }
 
 export interface BlogCategorySummary {
@@ -153,7 +198,7 @@ export interface BlogCommentSummary {
   author: string;
   body: string;
   createdAt: string;
-  status: "published" | "pending" | "flagged";
+  status: 'published' | 'pending' | 'flagged';
 }
 
 export interface BlogFeedResponse {
@@ -165,8 +210,11 @@ export interface BlogFeedResponse {
 
 function stripHtml(content: string) {
   return content
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*]\([^)]*\)/g, ' ')
+    .replace(/[#>*_`~-]/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -190,11 +238,26 @@ function mapPost(post: ApiPost): BlogPostSummary {
     title: post.title,
     excerpt: excerptFromContent(post.content),
     author: post.user?.name ?? `User ${post.user_id}`,
+    authorId: post.user_id,
     category: post.category?.name ?? `Category ${post.category_id}`,
     tags: (post.tags ?? []).map((tag) => tag.name),
     publishedAt: post.updated_at ?? post.created_at ?? new Date().toISOString(),
     readTime: readTimeFromContent(post.content, post.read_time_minutes),
     featuredImageUrl: post.featured_image_url ?? null,
+    commentCount: post.comments?.length ?? 0,
+    likeCount: post.likes?.length ?? 0,
+  };
+}
+
+function mapUserProfile(user: ApiUser): BlogUserProfile {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.created_at ?? new Date().toISOString(),
+    postsCount: user.posts_count ?? user.posts?.length ?? 0,
+    posts: (user.posts ?? []).map(mapPost),
   };
 }
 
@@ -204,17 +267,20 @@ function mapDetail(post: ApiPost): BlogPostDetail {
   return {
     ...summary,
     content: post.content,
-    commentCount: post.comments?.length ?? 0,
-    likeCount: post.likes?.length ?? 0,
+    likes: (post.likes ?? []).map((like) => ({
+      id: like.id,
+      userId: like.user_id,
+    })),
     status: post.status,
     categoryId: post.category_id,
     userId: post.user_id,
+    tagIds: (post.tags ?? []).map((tag) => tag.id),
   };
 }
 
 function mapCategory(
   category: ApiCategory,
-  posts: ApiPost[],
+  posts: ApiPost[]
 ): BlogCategorySummary {
   return {
     id: category.id,
@@ -229,7 +295,7 @@ function mapTag(tag: ApiTag, posts: ApiPost[]): BlogTagSummary {
     id: tag.id,
     name: tag.name,
     postCount: posts.filter((post) =>
-      (post.tags ?? []).some((item) => item.id === tag.id),
+      (post.tags ?? []).some((item) => item.id === tag.id)
     ).length,
     description: `Posts tagged with ${tag.name.toLowerCase()}.`,
   };
@@ -241,13 +307,13 @@ function mapComment(comment: ApiComment): BlogCommentSummary {
     author: comment.user?.name ?? `User ${comment.user_id}`,
     body: comment.content,
     createdAt: comment.created_at ?? new Date().toISOString(),
-    status: "published",
+    status: 'published',
   };
 }
 
 export const blogApi = {
   getPublicPostRecords: async () => {
-    return publicRequest<ApiPost[]>("/posts");
+    return publicRequest<ApiPost[]>('/posts');
   },
   getPublicPosts: async () => {
     const posts = await blogApi.getPublicPostRecords();
@@ -264,9 +330,38 @@ export const blogApi = {
 
     return mapDetail(post);
   },
+  getPublicUser: async (identifier: string | number) => {
+    const user = await request<ApiUser>(`/users/${identifier}`, {
+      auth: 'optional',
+    });
+
+    return mapUserProfile(user);
+  },
+  updateUserProfile: async (
+    identifier: string | number,
+    input: UpdateUserProfileInput
+  ) => {
+    const body: UpdateUserProfileInput = {
+      name: input.name,
+      email: input.email,
+    };
+
+    if (input.password) {
+      body.password = input.password;
+      body.password_confirmation = input.password_confirmation;
+    }
+
+    const user = await request<ApiUser>(`/users/${identifier}`, {
+      method: 'PATCH',
+      body,
+      auth: 'required',
+    });
+
+    return mapUserProfile(user);
+  },
   getPostComments: async (identifier: string | number) => {
     const comments = await publicRequest<ApiComment[]>(
-      `/posts/${identifier}/comments`,
+      `/posts/${identifier}/comments`
     );
 
     return comments.map(mapComment);
@@ -281,7 +376,33 @@ export const blogApi = {
     return { posts, categories, tags, comments: [] };
   },
   getPostRecords: async () => {
-    return request<ApiPost[]>("/posts");
+    return request<ApiPost[]>('/posts');
+  },
+  getMyPostRecords: async () => {
+    return request<ApiPost[]>('/me/posts');
+  },
+  getAdminPostRecords: async () => {
+    return request<ApiPost[]>('/admin/posts');
+  },
+  getAdminCommentRecords: async () => {
+    return request<ApiComment[]>('/admin/comments');
+  },
+  deleteAdminComment: async (identifier: string | number) => {
+    return request<void>(`/admin/comments/${identifier}`, {
+      method: 'DELETE',
+    });
+  },
+  getAdminUsers: async () => {
+    return request<AdminUserRecord[]>('/admin/users');
+  },
+  restrictAdminUser: async (
+    identifier: string | number,
+    isRestricted: boolean
+  ) => {
+    return request<AdminUserRecord>(`/admin/users/${identifier}/restrict`, {
+      method: 'PATCH',
+      body: { is_restricted: isRestricted },
+    });
   },
   getPosts: async () => {
     return blogApi.getPublicPosts();
@@ -295,25 +416,37 @@ export const blogApi = {
     return request<ApiPost>(`/posts/${identifier}`);
   },
   createPost: async (input: CreatePostInput) => {
-    return request<ApiPost>("/posts", {
-      method: "POST",
-      body: input,
+    return request<ApiPost>('/posts', {
+      method: 'POST',
+      body: {
+        title: input.title,
+        content: input.content,
+        status: input.status,
+        category_id: input.category_id,
+        ...(input.tag_ids !== undefined ? { tag_ids: input.tag_ids } : {}),
+        ...(input.featured_image_url !== undefined
+          ? { featured_image_url: input.featured_image_url }
+          : {}),
+        ...(input.read_time_minutes !== undefined
+          ? { read_time_minutes: input.read_time_minutes }
+          : {}),
+      },
     });
   },
   updatePost: async (identifier: string | number, input: UpdatePostInput) => {
     return request<ApiPost>(`/posts/${identifier}`, {
-      method: "PATCH",
+      method: 'PATCH',
       body: input,
     });
   },
   deletePost: async (identifier: string | number) => {
     return request<void>(`/posts/${identifier}`, {
-      method: "DELETE",
+      method: 'DELETE',
     });
   },
   getPublicCategories: async () => {
     const [categories, posts] = await Promise.all([
-      publicRequest<ApiCategory[]>("/categories"),
+      publicRequest<ApiCategory[]>('/categories'),
       blogApi.getPublicPostRecords(),
     ]);
 
@@ -321,7 +454,7 @@ export const blogApi = {
   },
   getPublicTags: async () => {
     const [tags, posts] = await Promise.all([
-      publicRequest<ApiTag[]>("/tags"),
+      publicRequest<ApiTag[]>('/tags'),
       blogApi.getPublicPostRecords(),
     ]);
 
@@ -331,96 +464,99 @@ export const blogApi = {
     return blogApi.getPublicCategories();
   },
   getCategoryRecords: async () => {
-    return request<ApiCategory[]>("/categories");
+    return request<ApiCategory[]>('/categories');
   },
   getCategoryRecord: async (identifier: string | number) => {
     return request<ApiCategory>(`/categories/${identifier}`);
   },
   createCategory: async (input: CreateCategoryInput) => {
-    return request<ApiCategory>("/categories", {
-      method: "POST",
+    return request<ApiCategory>('/categories', {
+      method: 'POST',
       body: input,
     });
   },
   updateCategory: async (
     identifier: string | number,
-    input: UpdateCategoryInput,
+    input: UpdateCategoryInput
   ) => {
     return request<ApiCategory>(`/categories/${identifier}`, {
-      method: "PATCH",
+      method: 'PATCH',
       body: input,
     });
   },
   deleteCategory: async (identifier: string | number) => {
     return request<void>(`/categories/${identifier}`, {
-      method: "DELETE",
+      method: 'DELETE',
     });
   },
   getTags: async () => {
     return blogApi.getPublicTags();
   },
   getTagRecords: async () => {
-    return request<ApiTag[]>("/tags");
+    return request<ApiTag[]>('/tags');
   },
   getTagRecord: async (identifier: string | number) => {
     return request<ApiTag>(`/tags/${identifier}`);
   },
   createTag: async (input: CreateTagInput) => {
-    return request<ApiTag>("/tags", {
-      method: "POST",
+    return request<ApiTag>('/tags', {
+      method: 'POST',
       body: input,
     });
   },
   updateTag: async (identifier: string | number, input: UpdateTagInput) => {
     return request<ApiTag>(`/tags/${identifier}`, {
-      method: "PATCH",
+      method: 'PATCH',
       body: input,
     });
   },
   deleteTag: async (identifier: string | number) => {
     return request<void>(`/tags/${identifier}`, {
-      method: "DELETE",
+      method: 'DELETE',
     });
   },
   getComments: async () => {
-    const comments = await request<ApiComment[]>("/comments");
+    const comments = await request<ApiComment[]>('/comments');
 
     return comments.map(mapComment);
   },
   getCommentRecords: async () => {
-    return request<ApiComment[]>("/comments");
+    return request<ApiComment[]>('/comments');
   },
   getCommentRecord: async (identifier: string | number) => {
     return request<ApiComment>(`/comments/${identifier}`);
   },
   createComment: async (input: CreateCommentInput) => {
-    return request<ApiComment>("/comments", {
-      method: "POST",
-      body: input,
+    return request<ApiComment>('/comments', {
+      method: 'POST',
+      body: {
+        content: input.content,
+        post_id: input.post_id,
+      },
     });
   },
   updateComment: async (
     identifier: string | number,
-    input: UpdateCommentInput,
+    input: UpdateCommentInput
   ) => {
     return request<ApiComment>(`/comments/${identifier}`, {
-      method: "PATCH",
+      method: 'PATCH',
       body: input,
     });
   },
   deleteComment: async (identifier: string | number) => {
     return request<void>(`/comments/${identifier}`, {
-      method: "DELETE",
+      method: 'DELETE',
     });
   },
   getLikeRecords: async () => {
-    return request<ApiLike[]>("/likes");
+    return request<ApiLike[]>('/likes');
   },
   getLikeRecord: async (identifier: string | number) => {
     return request<ApiLike>(`/likes/${identifier}`);
   },
   getLikes: async (): Promise<BlogLikeSummary[]> => {
-    const likes = await request<ApiLike[]>("/likes");
+    const likes = await request<ApiLike[]>('/likes');
 
     return likes.map((like) => ({
       id: like.id,
@@ -431,20 +567,22 @@ export const blogApi = {
     }));
   },
   createLike: async (input: CreateLikeInput) => {
-    return request<ApiLike>("/likes", {
-      method: "POST",
-      body: input,
+    return request<ApiLike>('/likes', {
+      method: 'POST',
+      body: {
+        post_id: input.post_id,
+      },
     });
   },
   updateLike: async (identifier: string | number, input: UpdateLikeInput) => {
     return request<ApiLike>(`/likes/${identifier}`, {
-      method: "PATCH",
+      method: 'PATCH',
       body: input,
     });
   },
   deleteLike: async (identifier: string | number) => {
     return request<void>(`/likes/${identifier}`, {
-      method: "DELETE",
+      method: 'DELETE',
     });
   },
   getFeed: async (): Promise<BlogFeedResponse> => {

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -17,12 +18,27 @@ use Laravel\Sanctum\HasApiTokens;
  * @method void update(array $attributes = [])
  * @method void delete()
  * @method \Illuminate\Database\Eloquent\Relations\HasMany hasMany(string $related, ?string $foreignKey = null)
+ *
  * @property int $id
+ * @property string $role
+ * @property bool $is_restricted
  */
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLE_MODERATOR = 'moderator';
+
+    public const ROLE_USER = 'user';
+
+    public const ROLES = [
+        self::ROLE_ADMIN,
+        self::ROLE_MODERATOR,
+        self::ROLE_USER,
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -34,6 +50,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'is_restricted',
     ];
 
     /**
@@ -56,17 +73,49 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_restricted' => 'boolean',
         ];
     }
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isRestricted(): bool
+    {
+        return (bool) $this->is_restricted;
     }
 
     public function isModerator(): bool
     {
-        return $this->role === 'moderator';
+        return $this->role === self::ROLE_MODERATOR;
+    }
+
+    public function isUser(): bool
+    {
+        return $this->role === self::ROLE_USER;
+    }
+
+    /**
+     * Admin or moderator — elevated staff powers.
+     */
+    public function isStaff(): bool
+    {
+        return $this->isAdmin() || $this->isModerator();
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->role === $role;
+    }
+
+    /**
+     * @param  list<string>  $roles
+     */
+    public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->role, $roles, true);
     }
 
     public function posts(): HasMany

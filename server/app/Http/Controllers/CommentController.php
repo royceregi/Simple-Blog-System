@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Comment;
+use App\Models\Post;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
 #[OA\Tag(name: 'Comments', description: 'Comment management endpoints (all routes require authentication)')]
@@ -18,18 +20,28 @@ class CommentController extends Controller
         return Comment::with('user', 'post')->get();
     }
 
-    #[OA\Post(path: '/api/comments', summary: 'Create a comment', tags: ['Comments'], security: [['bearerAuth' => []]], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['content', 'user_id', 'post_id'], properties: [new OA\Property(property: 'content', type: 'string', example: 'Great post!'), new OA\Property(property: 'user_id', type: 'integer', example: 1), new OA\Property(property: 'post_id', type: 'integer', example: 1)])), responses: [new OA\Response(response: 201, description: 'Comment created'), new OA\Response(response: 422, description: 'Validation error')])]
+    #[OA\Post(path: '/api/comments', summary: 'Create a comment', tags: ['Comments'], security: [['bearerAuth' => []]], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['content', 'post_id'], properties: [new OA\Property(property: 'content', type: 'string', example: 'Great post!'), new OA\Property(property: 'post_id', type: 'integer', example: 1)])), responses: [new OA\Response(response: 201, description: 'Comment created'), new OA\Response(response: 403, description: 'Forbidden'), new OA\Response(response: 422, description: 'Validation error')])]
     public function store(Request $request)
     {
         Gate::authorize('create', Comment::class);
 
         $validated = $request->validate([
             'content' => 'required|string',
-            'user_id' => 'required|exists:users,id',
             'post_id' => 'required|exists:posts,id',
         ]);
 
-        return Comment::create($validated)->load('user', 'post');
+        $post = Post::query()->findOrFail($validated['post_id']);
+        if ($post->status !== 'published') {
+            throw ValidationException::withMessages([
+                'post_id' => ['Comments are only allowed on published posts.'],
+            ]);
+        }
+
+        $comment = new Comment($validated);
+        $comment->user_id = $request->user()->id;
+        $comment->save();
+
+        return $comment->load('user', 'post');
     }
 
     #[OA\Get(path: '/api/comments/{comment}', summary: 'Get a comment', tags: ['Comments'], security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'comment', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Comment record')])]

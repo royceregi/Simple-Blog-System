@@ -1,14 +1,15 @@
-import { Link } from "react-router-dom";
+import { Heart, MessageSquare } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 export interface PostListItem {
   id: number;
@@ -19,6 +20,8 @@ export interface PostListItem {
   readTime: string;
   tags: string[];
   featuredImageUrl?: string | null;
+  commentCount?: number;
+  likeCount?: number;
 }
 
 interface PostListCardProps {
@@ -27,6 +30,9 @@ interface PostListCardProps {
 }
 
 export function PostListCard({ post, className }: PostListCardProps) {
+  const likeCount = post.likeCount ?? 0;
+  const commentCount = post.commentCount ?? 0;
+
   return (
     <Link
       to={`/posts/${post.id}`}
@@ -34,8 +40,8 @@ export function PostListCard({ post, className }: PostListCardProps) {
     >
       <Card
         className={cn(
-          "h-full overflow-hidden border-border/70 bg-card/90 shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg",
-          className,
+          'h-full overflow-hidden border-border/70 bg-card/90 shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg',
+          className
         )}
       >
         <div className="aspect-[16/9] w-full overflow-hidden bg-muted/40">
@@ -48,7 +54,10 @@ export function PostListCard({ post, className }: PostListCardProps) {
             />
           ) : (
             <div className="flex h-full w-full items-end bg-gradient-to-br from-primary/20 via-muted/30 to-background p-5">
-              <Badge variant="outline" className="bg-background/70 backdrop-blur-sm">
+              <Badge
+                variant="outline"
+                className="bg-background/70 backdrop-blur-sm"
+              >
                 {post.category}
               </Badge>
             </div>
@@ -67,9 +76,26 @@ export function PostListCard({ post, className }: PostListCardProps) {
           <CardDescription>{post.excerpt}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            {post.author} · {post.readTime}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p>
+              {post.author} · {post.readTime}
+            </p>
+            <div className="inline-flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5" title="Likes">
+                <Heart className="h-3.5 w-3.5" aria-hidden />
+                <span>{likeCount}</span>
+                <span className="sr-only">likes</span>
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5"
+                title="Comments"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden />
+                <span>{commentCount}</span>
+                <span className="sr-only">comments</span>
+              </span>
+            </div>
+          </div>
           {post.tags.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {post.tags.map((tag) => (
