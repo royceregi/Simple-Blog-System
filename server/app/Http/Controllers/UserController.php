@@ -70,13 +70,23 @@ class UserController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,'.$user->id,
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|email|max:255|unique:users,email,'.$user->id,
             'password' => 'nullable|string|min:6|confirmed',
+            'readme' => 'sometimes|nullable|string|max:20000',
         ]);
 
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
+        if (array_key_exists('name', $validated)) {
+            $user->name = $validated['name'];
+        }
+
+        if (array_key_exists('email', $validated)) {
+            $user->email = $validated['email'];
+        }
+
+        if (array_key_exists('readme', $validated)) {
+            $user->readme = $validated['readme'];
+        }
 
         if (! empty($validated['password'])) {
             $user->password = $validated['password'];
@@ -101,6 +111,7 @@ class UserController extends Controller
         $payload = [
             'id' => $user->id,
             'name' => $user->name,
+            'readme' => $user->readme,
             'created_at' => $user->created_at,
             'updated_at' => $user->updated_at,
             'posts_count' => $posts->count(),

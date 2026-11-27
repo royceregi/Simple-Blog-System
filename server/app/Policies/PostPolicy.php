@@ -18,7 +18,7 @@ class PostPolicy
             return true;
         }
 
-        return $user->id === $post->user_id || $user->isAdmin();
+        return $user->id === $post->user_id;
     }
 
     public function create(User $user): bool

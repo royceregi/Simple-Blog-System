@@ -117,12 +117,12 @@ export function AdminUsersPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               Loading users...
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-3xl border border-border bg-background">
+          <div className="overflow-x-auto rounded-[12px] border border-border bg-background">
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
@@ -206,7 +206,7 @@ export function AdminUsersPage() {
           </div>
 
           {!isLoading && visibleUsers.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               No users match the current search.
             </div>
           ) : null}

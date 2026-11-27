@@ -69,8 +69,8 @@ export function ArchivePage({ kind, title, description }: ArchivePageProps) {
             >
               <CardHeader className="space-y-3">
                 <Skeleton className="h-6 w-24 rounded-full" />
-                <Skeleton className="h-8 w-4/5 rounded-2xl" />
-                <Skeleton className="h-16 w-full rounded-2xl" />
+                <Skeleton className="h-8 w-4/5 rounded-[12px]" />
+                <Skeleton className="h-16 w-full rounded-[12px]" />
               </CardHeader>
             </Card>
           ))

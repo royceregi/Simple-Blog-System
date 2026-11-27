@@ -1,11 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Lock, Mail, Newspaper, User } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  Lock,
+  Mail,
+  Newspaper,
+  PenLine,
+  Save,
+  User,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 
+import { MarkdownBody } from '@/components/markdown-body';
+import { MarkdownEditor } from '@/components/markdown-editor';
 import { PostListCard } from '@/components/post-list-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +32,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/use-auth';
 import { usePublicUser } from '@/hooks/use-blog-queries';
+import { cn } from '@/lib/utils';
 import { blogApi } from '@/services/blog-api';
 import { getApiErrorMessage } from '@/services/http';
 
@@ -72,8 +85,65 @@ export function UserProfilePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isEditingReadme, setIsEditingReadme] = useState(false);
+  const [readmeDraft, setReadmeDraft] = useState('');
+  const [isSavingReadme, setIsSavingReadme] = useState(false);
+  const [readmeError, setReadmeError] = useState<string | null>(null);
+  const [followedAuthors, setFollowedAuthors] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sbs_followed_authors');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const isOwnProfile = isAuthenticated && authUser?.id === profile?.id;
+  const isFollowingAuthor = Boolean(
+    profile?.name && followedAuthors.includes(profile.name)
+  );
+
+  const handleToggleFollow = () => {
+    if (!profile?.name) return;
+    setFollowedAuthors((prev) => {
+      const next = prev.includes(profile.name)
+        ? prev.filter((name) => name !== profile.name)
+        : [...prev, profile.name];
+      try {
+        localStorage.setItem('sbs_followed_authors', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleStartEditReadme = () => {
+    setReadmeError(null);
+    setReadmeDraft(
+      profile?.readme ??
+        `## Hi there 👋\n\nI'm **${profile?.name ?? 'an author'}** on Loreva. Here's a little bit about what I write and research.`
+    );
+    setIsEditingReadme(true);
+  };
+
+  const handleSaveReadme = async () => {
+    if (!profile) return;
+    setReadmeError(null);
+    setIsSavingReadme(true);
+    try {
+      const updated = await blogApi.updateUserProfile(profile.id, {
+        readme: readmeDraft.trim() ? readmeDraft : null,
+      });
+      queryClient.setQueryData(['public', 'user', String(profile.id)], updated);
+      queryClient.setQueryData(['public', 'user', profile.id], updated);
+      setIsEditingReadme(false);
+    } catch (error) {
+      setReadmeError(getApiErrorMessage(error, 'Unable to save README.'));
+    } finally {
+      setIsSavingReadme(false);
+    }
+  };
 
   const {
     register,
@@ -155,7 +225,7 @@ export function UserProfilePage() {
       <div className="space-y-8">
         <div className="space-y-4">
           <Skeleton className="h-6 w-24 rounded-full" />
-          <Skeleton className="h-14 w-72 rounded-2xl" />
+          <Skeleton className="h-14 w-72 rounded-[12px]" />
           <Skeleton className="h-5 w-48 rounded-full" />
         </div>
         <section className="grid gap-4 md:grid-cols-3">
@@ -166,8 +236,8 @@ export function UserProfilePage() {
             >
               <CardHeader className="space-y-3">
                 <Skeleton className="h-6 w-24 rounded-full" />
-                <Skeleton className="h-8 w-4/5 rounded-2xl" />
-                <Skeleton className="h-16 w-full rounded-2xl" />
+                <Skeleton className="h-8 w-4/5 rounded-[12px]" />
+                <Skeleton className="h-16 w-full rounded-[12px]" />
               </CardHeader>
             </Card>
           ))}
@@ -189,32 +259,142 @@ export function UserProfilePage() {
     );
   }
 
+  const initials = profile.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
   return (
     <div className="space-y-8">
-      <div className="space-y-4">
-        <Badge variant="soft" className="w-fit">
-          {isOwnProfile ? 'Your profile' : 'Author profile'}
-        </Badge>
-        <h1 className="font-display text-4xl leading-tight md:text-5xl">
-          {profile.name}
-        </h1>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <CalendarDays className="h-4 w-4" />
-            Joined {formatJoinedDate(profile.createdAt)}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <Newspaper className="h-4 w-4" />
-            {profile.postsCount}{' '}
-            {profile.postsCount === 1 ? 'published post' : 'published posts'}
-          </span>
-          {isOwnProfile && profile.role ? (
-            <Badge variant="outline" className="capitalize">
-              {profile.role}
-            </Badge>
-          ) : null}
+      <section className="flex flex-wrap items-center justify-between gap-6 rounded-[12px] bg-[#F8F3EA] p-6 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] sm:p-10 dark:border dark:border-white/[0.06] dark:bg-[#181715]">
+        <div className="flex flex-1 items-center gap-5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#1E3A2F] font-mono text-lg font-semibold text-white sm:h-20 sm:w-20">
+            {initials || 'AU'}
+          </div>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="soft" className="w-fit">
+                {isOwnProfile ? 'Your profile' : 'Author profile'}
+              </Badge>
+              {profile.role ? (
+                <Badge variant="outline" className="capitalize">
+                  {profile.role}
+                </Badge>
+              ) : null}
+            </div>
+            <h1 className="font-display text-3xl leading-tight text-[#07241A] sm:text-4xl md:text-5xl dark:text-[#F3EFEA]">
+              {profile.name}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-[#424844] dark:text-[#B4B0A7]">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="h-3.5 w-3.5" />
+                Joined {formatJoinedDate(profile.createdAt)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Newspaper className="h-3.5 w-3.5" />
+                {profile.postsCount}{' '}
+                {profile.postsCount === 1 ? 'published article' : 'published articles'}
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
+
+        {!isOwnProfile ? (
+          <button
+            type="button"
+            onClick={handleToggleFollow}
+            aria-pressed={isFollowingAuthor}
+            className={cn(
+              'inline-flex h-9 shrink-0 items-center justify-center rounded-[8px] px-5 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] transition-opacity hover:opacity-90',
+              isFollowingAuthor
+                ? 'bg-[#CAEADA] text-[#032017] dark:bg-[#27392F] dark:text-[#E8EFEA]'
+                : 'bg-[#07241A] text-white dark:bg-[#AECEBE] dark:text-[#121110]'
+            )}
+          >
+            {isFollowingAuthor ? 'Following' : 'Follow'}
+          </button>
+        ) : null}
+      </section>
+
+      {profile.readme || isOwnProfile ? (
+        <section
+          aria-label="Profile README"
+          className="overflow-hidden rounded-[12px] border border-[#EAE5DE] bg-white shadow-[0px_1px_2px_rgba(0,0,0,0.05)] dark:border-[#262422] dark:bg-[#181715]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE5DE]/80 bg-[#F8F3EA]/70 px-5 py-3 dark:border-[#262422] dark:bg-[#1E1C19]">
+            <div className="flex items-center gap-2 font-mono text-xs text-[#424844] dark:text-[#B4B0A7]">
+              <BookOpen className="h-4 w-4 text-[#07241A] dark:text-[#AECEBE]" />
+              <span>
+                {profile.name} /{' '}
+                <strong className="font-semibold text-[#07241A] dark:text-[#F3EFEA]">
+                  README.md
+                </strong>
+              </span>
+            </div>
+
+            {isOwnProfile && !isEditingReadme ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleStartEditReadme}
+              >
+                <PenLine className="h-3.5 w-3.5" />
+                {profile.readme ? 'Edit README' : 'Add README'}
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="p-5 sm:p-6">
+            {isEditingReadme ? (
+              <div className="space-y-4">
+                {readmeError ? (
+                  <div className="rounded-[8px] border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                    {readmeError}
+                  </div>
+                ) : null}
+                <MarkdownEditor
+                  value={readmeDraft}
+                  onChange={setReadmeDraft}
+                  defaultMode="split"
+                  placeholder="Write your GitHub-style profile README in Markdown..."
+                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSavingReadme}
+                    onClick={() => setIsEditingReadme(false)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isSavingReadme}
+                    onClick={handleSaveReadme}
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {isSavingReadme ? 'Saving...' : 'Save README'}
+                  </Button>
+                </div>
+              </div>
+            ) : profile.readme ? (
+              <MarkdownBody content={profile.readme} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Add a <code className="font-mono">README.md</code> to introduce
+                yourself, share your interests, and highlight what you write
+                about.
+              </p>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       {isOwnProfile ? (
         <Card className="border-border/70 bg-card/90 shadow-soft">
@@ -228,12 +408,12 @@ export function UserProfilePage() {
           <CardContent>
             <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
               {errorMessage ? (
-                <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                <div className="rounded-[12px] border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                   {errorMessage}
                 </div>
               ) : null}
               {successMessage ? (
-                <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
+                <div className="rounded-[12px] border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
                   {successMessage}
                 </div>
               ) : null}
@@ -376,5 +556,6 @@ export function ProfileRedirectPage() {
     return <Navigate to="/login" replace />;
   }
 
+  // Navigate to profile page
   return <Navigate to={`/users/${user.id}`} replace />;
 }

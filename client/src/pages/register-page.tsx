@@ -76,7 +76,7 @@ export function RegisterPage() {
         </Button>
       </div>
 
-      <Card className="border-border/70 bg-card/90 shadow-soft">
+      <Card className="border-border/70 bg-card/90 shadow-soft backdrop-blur-lg">
         <CardHeader>
           <CardTitle className="text-2xl">Create account</CardTitle>
           <CardDescription>
@@ -86,7 +86,7 @@ export function RegisterPage() {
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
             {errorMessage ? (
-              <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <div className="rounded-[12px] border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {errorMessage}
               </div>
             ) : null}

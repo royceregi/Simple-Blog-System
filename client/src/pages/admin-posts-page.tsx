@@ -9,6 +9,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,9 +23,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { useDeletePost } from '@/hooks/use-blog-mutations';
+import { useAuth } from '@/hooks/use-auth';
+import { useDeletePost, useSetPostStatus } from '@/hooks/use-blog-mutations';
 import { useMyPosts } from '@/hooks/use-blog-queries';
+import { getApiErrorMessage } from '@/services/http';
 
 type PostStatus = 'Published' | 'Draft';
 
@@ -43,15 +47,27 @@ interface PostRow {
 const statusFilters: Array<'All' | PostStatus> = ['All', 'Published', 'Draft'];
 
 function statusBadgeVariant(status: PostStatus) {
-  return status === 'Published' ? ('success' as const) : ('secondary' as const);
+  return status === 'Published' ? ('published' as const) : ('draft' as const);
 }
 
 export function AdminPostsPage() {
   const [query, setQuery] = useState('');
   const [activeStatus, setActiveStatus] =
     useState<(typeof statusFilters)[number]>('All');
-  const { data: posts = [], isLoading, error } = useMyPosts();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: 'delete'; post: PostRow }
+    | { type: 'status'; post: PostRow; nextStatus: 'draft' | 'published' }
+    | null
+  >(null);
+  const { user } = useAuth();
+  const { data: rawPosts = [], isLoading, error } = useMyPosts();
+  const posts = useMemo(
+    () => (user ? rawPosts.filter((post) => post.user_id === user.id) : []),
+    [rawPosts, user]
+  );
   const deletePost = useDeletePost();
+  const setPostStatus = useSetPostStatus();
 
   const visiblePosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -91,16 +107,33 @@ export function AdminPostsPage() {
   ).length;
   const draftCount = posts.filter((post) => post.status === 'draft').length;
 
-  const handleDelete = async (postId: number) => {
-    const shouldDelete = window.confirm(
-      'Delete this post? This will remove the content and related records.'
-    );
-
-    if (!shouldDelete) {
+  const handleConfirmAction = async () => {
+    if (!pendingAction) {
       return;
     }
 
-    await deletePost.mutateAsync(postId);
+    setActionError(null);
+    try {
+      if (pendingAction.type === 'delete') {
+        await deletePost.mutateAsync(pendingAction.post.id);
+      } else {
+        await setPostStatus.mutateAsync({
+          postId: pendingAction.post.id,
+          status: pendingAction.nextStatus,
+        });
+      }
+      setPendingAction(null);
+    } catch (err) {
+      setActionError(
+        getApiErrorMessage(
+          err,
+          pendingAction.type === 'delete'
+            ? 'Unable to delete this post.'
+            : 'Unable to update publish status.'
+        )
+      );
+      setPendingAction(null);
+    }
   };
 
   return (
@@ -198,13 +231,25 @@ export function AdminPostsPage() {
         </CardContent>
       </Card>
 
-      {error ? (
+      {error || actionError ? (
         <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardContent className="p-6 text-sm text-destructive">
-            Failed to load your posts.{' '}
-            {error instanceof Error
-              ? error.message
-              : 'Check the API connection.'}
+          <CardContent className="space-y-3 p-6 text-sm text-destructive">
+            {error ? (
+              <p>
+                Failed to load your posts.{' '}
+                {error instanceof Error
+                  ? error.message
+                  : 'Check the API connection.'}
+              </p>
+            ) : null}
+            {error instanceof Error &&
+            'status' in error &&
+            (error as { status?: number }).status === 401 ? (
+              <p className="text-muted-foreground">
+                Your session expired. Sign in again, then return to this page.
+              </p>
+            ) : null}
+            {actionError ? <p>{actionError}</p> : null}
           </CardContent>
         </Card>
       ) : null}
@@ -218,11 +263,11 @@ export function AdminPostsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               Loading your posts...
             </div>
           ) : null}
-          <div className="overflow-x-auto rounded-3xl border border-border bg-background">
+          <div className="overflow-x-auto rounded-[12px] border border-border bg-background">
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
@@ -242,7 +287,7 @@ export function AdminPostsPage() {
                   >
                     <td className="px-4 py-4">
                       <div className="flex gap-3">
-                        <div className="hidden h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-muted sm:block">
+                        <div className="hidden h-14 w-20 shrink-0 overflow-hidden rounded-[8px] bg-muted sm:block">
                           {post.featuredImageUrl ? (
                             <img
                               src={post.featuredImageUrl}
@@ -290,11 +335,33 @@ export function AdminPostsPage() {
                           </Link>
                         </Button>
                         <Button
+                          variant="soft"
+                          size="sm"
+                          disabled={setPostStatus.isPending}
+                          onClick={() =>
+                            setPendingAction({
+                              type: 'status',
+                              post,
+                              nextStatus:
+                                post.status === 'Published'
+                                  ? 'draft'
+                                  : 'published',
+                            })
+                          }
+                        >
+                          <Upload className="h-4 w-4" />
+                          {post.status === 'Published'
+                            ? 'Unpublish'
+                            : 'Publish'}
+                        </Button>
+                        <Button
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:text-destructive"
                           disabled={deletePost.isPending}
-                          onClick={() => handleDelete(post.id)}
+                          onClick={() =>
+                            setPendingAction({ type: 'delete', post })
+                          }
                         >
                           <Trash2 className="h-4 w-4" />
                           Delete
@@ -308,7 +375,7 @@ export function AdminPostsPage() {
           </div>
 
           {!isLoading && visiblePosts.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               No posts match the current search or status filter.{' '}
               <Link
                 to="/dashboard/posts/new"
@@ -334,11 +401,11 @@ export function AdminPostsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <CheckCircle2 className="h-4 w-4 text-primary" />
               Cover images and tags improve discovery on the public feed.
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <Clock3 className="h-4 w-4 text-primary" />
               Read time is calculated automatically from your content.
             </div>
@@ -354,11 +421,45 @@ export function AdminPostsPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>1. This list is loaded from `GET /api/me/posts`.</p>
-            <p>2. Update and delete only succeed for articles you own.</p>
-            <p>3. Published edits appear on the public feed after save.</p>
+            <p>
+              2. New articles can be saved as drafts or published directly from
+              the studio.
+            </p>
+            <p>
+              3. Use Publish or Unpublish here anytime to change visibility.
+            </p>
           </CardContent>
         </Card>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={
+          pendingAction?.type === 'delete'
+            ? 'Delete article?'
+            : pendingAction?.nextStatus === 'published'
+              ? 'Publish article?'
+              : 'Move article to draft?'
+        }
+        description={
+          pendingAction?.type === 'delete'
+            ? `Delete "${pendingAction.post.title}"? This will permanently remove the article and its comments and likes.`
+            : pendingAction?.nextStatus === 'published'
+              ? `Publish "${pendingAction.post.title}" to the public feed?`
+              : `Move "${pendingAction?.post.title ?? ''}" back to draft so only you and admins can view it?`
+        }
+        confirmLabel={
+          pendingAction?.type === 'delete'
+            ? 'Delete'
+            : pendingAction?.nextStatus === 'published'
+              ? 'Publish'
+              : 'Move to draft'
+        }
+        destructive={pendingAction?.type === 'delete'}
+        isPending={deletePost.isPending || setPostStatus.isPending}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 }

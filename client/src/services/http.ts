@@ -1,4 +1,4 @@
-import { getStoredToken } from '@/lib/auth-storage';
+import { getStoredToken, invalidateStoredAuth } from '@/lib/auth-storage';
 import { appEnv } from '@/lib/env';
 
 export class ApiError extends Error {
@@ -101,6 +101,7 @@ export async function request<T>(
     }
 
     if (authMode === 'required' && !token) {
+      invalidateStoredAuth();
       throw new ApiError('Authentication required.', 401, null);
     }
   }
@@ -136,6 +137,17 @@ export async function request<T>(
     : null;
 
   if (!response.ok) {
+    const isCredentialEndpoint =
+      path.includes('/auth/login') || path.includes('/auth/register');
+
+    if (
+      response.status === 401 &&
+      !isCredentialEndpoint &&
+      (authMode === 'required' || Boolean(token))
+    ) {
+      invalidateStoredAuth();
+    }
+
     throw new ApiError(
       `Request failed with status ${response.status}`,
       response.status,

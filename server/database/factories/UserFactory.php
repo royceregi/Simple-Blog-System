@@ -48,13 +48,6 @@ class UserFactory extends Factory
         ]);
     }
 
-    public function moderator(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'role' => User::ROLE_MODERATOR,
-        ]);
-    }
-
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

@@ -1,9 +1,17 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { AuthContext, type AuthContextValue } from '@/context/auth-context';
 import {
+  SESSION_EXPIRED_EVENT,
   clearStoredAuth,
-  getStoredUser,
+  getStoredSession,
   setStoredAuth,
   setStoredUser,
 } from '@/lib/auth-storage';
@@ -14,33 +22,65 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+function readInitialUser() {
+  const session = getStoredSession();
+
+  if (!session) {
+    clearStoredAuth();
+    return null;
+  }
+
+  return session.user;
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState(() => getStoredUser());
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState(() => readInitialUser());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const login = useCallback<AuthContextValue['login']>(async (input) => {
-    setIsSubmitting(true);
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      queryClient.clear();
+      setUser(null);
+    };
 
-    try {
-      const { user: nextUser, token } = await authApi.login(input);
-      setStoredAuth(token, nextUser);
-      setUser(nextUser);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    };
+  }, [queryClient]);
 
-  const register = useCallback<AuthContextValue['register']>(async (input) => {
-    setIsSubmitting(true);
+  const login = useCallback<AuthContextValue['login']>(
+    async (input) => {
+      setIsSubmitting(true);
 
-    try {
-      const { user: nextUser, token } = await authApi.register(input);
-      setStoredAuth(token, nextUser);
-      setUser(nextUser);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+      try {
+        const { user: nextUser, token } = await authApi.login(input);
+        queryClient.clear();
+        setStoredAuth(token, nextUser);
+        setUser(nextUser);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [queryClient]
+  );
+
+  const register = useCallback<AuthContextValue['register']>(
+    async (input) => {
+      setIsSubmitting(true);
+
+      try {
+        const { user: nextUser, token } = await authApi.register(input);
+        queryClient.clear();
+        setStoredAuth(token, nextUser);
+        setUser(nextUser);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [queryClient]
+  );
 
   const logout = useCallback<AuthContextValue['logout']>(async () => {
     try {
@@ -49,9 +89,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Clear local session even if the token is already invalid.
     } finally {
       clearStoredAuth();
+      queryClient.clear();
       setUser(null);
     }
-  }, []);
+  }, [queryClient]);
 
   const updateSessionUser = useCallback((nextUser: AuthUser) => {
     setStoredUser(nextUser);

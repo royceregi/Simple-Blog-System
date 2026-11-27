@@ -100,6 +100,11 @@ class Post extends Model
         return $this->hasMany(Like::class);
     }
 
+    public function editHistories(): HasMany
+    {
+        return $this->hasMany(PostEditHistory::class)->latest();
+    }
+
     public function scopePublished($query)
     {
         return $query->where('status', self::STATUS_PUBLISHED);

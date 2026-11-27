@@ -34,7 +34,7 @@ export function applyThemeClass(theme: ThemeMode) {
   if (themeColor) {
     themeColor.setAttribute(
       'content',
-      resolved === 'dark' ? '#0D0D0F' : '#FAFAF7'
+      resolved === 'dark' ? '#121110' : '#FAF8F5'
     );
   }
 }

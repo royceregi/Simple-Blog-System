@@ -1,7 +1,7 @@
 import {
   ArrowRight,
+  EyeOff,
   Filter,
-  MoreHorizontal,
   Search,
   Shield,
   Trash2,
@@ -18,14 +18,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { useDeletePost } from '@/hooks/use-blog-mutations';
+import { useAuth } from '@/hooks/use-auth';
+import { useDeletePost, useSetPostStatus } from '@/hooks/use-blog-mutations';
 import { useAdminPosts } from '@/hooks/use-blog-queries';
+import { getApiErrorMessage } from '@/services/http';
 
 type PostStatus = 'Published' | 'Draft';
 
 interface ModerationRow {
   id: number;
+  userId: number;
   title: string;
   author: string;
   category: string;
@@ -38,18 +42,33 @@ interface ModerationRow {
 const statusFilters: Array<'All' | PostStatus> = ['All', 'Published', 'Draft'];
 
 export function AdminModerationPostsPage() {
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [activeStatus, setActiveStatus] =
     useState<(typeof statusFilters)[number]>('All');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: 'delete'; post: ModerationRow }
+    | { type: 'unpublish'; post: ModerationRow }
+    | null
+  >(null);
+
   const { data: posts = [], isLoading, error } = useAdminPosts();
   const deletePost = useDeletePost();
+  const setPostStatus = useSetPostStatus();
 
   const visiblePosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
     return posts
+      .filter(
+        (post) =>
+          post.status === 'published' ||
+          (user !== null && post.user_id === user.id)
+      )
       .map<ModerationRow>((post) => ({
         id: post.id,
+        userId: post.user_id,
         title: post.title,
         author: post.user?.name ?? `User ${post.user_id}`,
         category: post.category?.name ?? `Category ${post.category_id}`,
@@ -71,18 +90,35 @@ export function AdminModerationPostsPage() {
 
         return matchesQuery && matchesStatus;
       });
-  }, [activeStatus, posts, query]);
+  }, [activeStatus, posts, query, user]);
 
-  const handleDelete = async (postId: number) => {
-    const shouldDelete = window.confirm(
-      'Delete this post for all readers? Related comments and likes will be removed.'
-    );
-
-    if (!shouldDelete) {
+  const handleConfirmAction = async () => {
+    if (!pendingAction) {
       return;
     }
 
-    await deletePost.mutateAsync(postId);
+    setActionError(null);
+    try {
+      if (pendingAction.type === 'delete') {
+        await deletePost.mutateAsync(pendingAction.post.id);
+      } else {
+        await setPostStatus.mutateAsync({
+          postId: pendingAction.post.id,
+          status: 'draft',
+        });
+      }
+      setPendingAction(null);
+    } catch (err) {
+      setActionError(
+        getApiErrorMessage(
+          err,
+          pendingAction.type === 'delete'
+            ? 'Unable to delete this post.'
+            : 'Unable to unpublish this post.'
+        )
+      );
+      setPendingAction(null);
+    }
   };
 
   return (
@@ -96,11 +132,12 @@ export function AdminModerationPostsPage() {
             </Badge>
             <div className="space-y-4">
               <CardTitle className="max-w-3xl text-4xl leading-tight md:text-5xl">
-                Review every article across creators.
+                Moderate published articles.
               </CardTitle>
               <CardDescription className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-                Admins can inspect drafts and published posts from any author
-                and remove harmful content.
+                Admins can temporarily unpublish or remove published posts.
+                Other creators&apos; unpublished drafts remain private and
+                cannot be viewed or published by admins.
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -116,11 +153,12 @@ export function AdminModerationPostsPage() {
 
         <Card className="border-border/70 bg-card/90 shadow-soft">
           <CardHeader>
-            <CardDescription>Total posts</CardDescription>
-            <CardTitle className="text-4xl">{posts.length}</CardTitle>
+            <CardDescription>Visible posts</CardDescription>
+            <CardTitle className="text-4xl">{visiblePosts.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Loaded from `GET /api/admin/posts`.
+            Loaded from `GET /api/admin/posts` (published posts + your own
+            drafts).
           </CardContent>
         </Card>
       </section>
@@ -152,31 +190,36 @@ export function AdminModerationPostsPage() {
         </CardContent>
       </Card>
 
-      {error ? (
+      {error || actionError ? (
         <Card className="border-border/70 bg-card/90 shadow-soft">
-          <CardContent className="p-6 text-sm text-destructive">
-            Failed to load moderation posts.{' '}
-            {error instanceof Error
-              ? error.message
-              : 'Check the API connection.'}
+          <CardContent className="space-y-2 p-6 text-sm text-destructive">
+            {error ? (
+              <p>
+                Failed to load moderation posts.{' '}
+                {error instanceof Error
+                  ? error.message
+                  : 'Check the API connection.'}
+              </p>
+            ) : null}
+            {actionError ? <p>{actionError}</p> : null}
           </CardContent>
         </Card>
       ) : null}
 
       <Card className="border-border/70 bg-card/90 shadow-soft">
         <CardHeader>
-          <CardTitle className="text-2xl">All posts</CardTitle>
+          <CardTitle className="text-2xl">Moderation queue</CardTitle>
           <CardDescription>
-            Delete abusive or policy-violating articles from any creator.
+            Temporarily unpublish or delete published articles from any creator.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               Loading platform posts...
             </div>
           ) : null}
-          <div className="overflow-x-auto rounded-3xl border border-border bg-background">
+          <div className="overflow-x-auto rounded-[12px] border border-border bg-background">
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
@@ -211,7 +254,7 @@ export function AdminModerationPostsPage() {
                     <td className="px-4 py-4">
                       <Badge
                         variant={
-                          post.status === 'Published' ? 'success' : 'secondary'
+                          post.status === 'Published' ? 'published' : 'draft'
                         }
                       >
                         {post.status}
@@ -225,18 +268,27 @@ export function AdminModerationPostsPage() {
                         <Button asChild variant="outline" size="sm">
                           <Link to={`/posts/${post.id}`}>View</Link>
                         </Button>
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={`/dashboard/posts/${post.id}/edit`}>
-                            <MoreHorizontal className="h-4 w-4" />
-                            Edit
-                          </Link>
-                        </Button>
+                        {post.status === 'Published' ? (
+                          <Button
+                            variant="soft"
+                            size="sm"
+                            disabled={setPostStatus.isPending}
+                            onClick={() =>
+                              setPendingAction({ type: 'unpublish', post })
+                            }
+                          >
+                            <EyeOff className="h-4 w-4" />
+                            Temp Unpublish
+                          </Button>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:text-destructive"
                           disabled={deletePost.isPending}
-                          onClick={() => handleDelete(post.id)}
+                          onClick={() =>
+                            setPendingAction({ type: 'delete', post })
+                          }
                         >
                           <Trash2 className="h-4 w-4" />
                           Delete
@@ -248,14 +300,34 @@ export function AdminModerationPostsPage() {
               </tbody>
             </table>
           </div>
-
           {!isLoading && visiblePosts.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-              No posts match the current filters.
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+              No posts match the current search or status filter.
             </div>
           ) : null}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={
+          pendingAction?.type === 'delete'
+            ? 'Delete article?'
+            : 'Temporarily unpublish article?'
+        }
+        description={
+          pendingAction?.type === 'delete'
+            ? `Delete "${pendingAction.post.title}" for all readers? Related comments and likes will be removed.`
+            : `Temporarily unpublish "${pendingAction?.post.title ?? ''}"? It will be moved back to draft for its author, and admins will not be able to re-publish it.`
+        }
+        confirmLabel={
+          pendingAction?.type === 'delete' ? 'Delete' : 'Temp Unpublish'
+        }
+        destructive={pendingAction?.type === 'delete'}
+        isPending={deletePost.isPending || setPostStatus.isPending}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 }

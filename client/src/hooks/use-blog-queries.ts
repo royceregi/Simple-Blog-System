@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { useAuth } from '@/hooks/use-auth';
 import { ApiError } from '@/services/http';
 import { blogApi } from '@/services/blog-api';
 
@@ -33,9 +34,12 @@ export function useAdminPosts(enabled = true) {
 }
 
 export function useMyPosts() {
+  const { user } = useAuth();
+
   return useQuery({
-    queryKey: ['my-posts'],
+    queryKey: ['my-posts', user?.id ?? null],
     queryFn: blogApi.getMyPostRecords,
+    enabled: Boolean(user?.id),
   });
 }
 

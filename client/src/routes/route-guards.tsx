@@ -1,13 +1,31 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/hooks/use-auth';
 import { isAdmin, isStaff, type UserRole } from '@/lib/roles';
 
+function loginRedirect(pathname: string, search: string) {
+  const next = `${pathname}${search}`;
+  const params = new URLSearchParams();
+
+  if (next && next !== '/') {
+    params.set('next', next);
+  }
+
+  const query = params.toString();
+  return query ? `/login?${query}` : '/login';
+}
+
 export function ProtectedRoute() {
   const { isAuthenticated } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return (
+      <Navigate
+        to={loginRedirect(location.pathname, location.search)}
+        replace
+      />
+    );
   }
 
   return <Outlet />;
@@ -44,9 +62,15 @@ export function RoleRoute({
   fallbackTo = '/',
 }: RoleRouteProps) {
   const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
+    return (
+      <Navigate
+        to={loginRedirect(location.pathname, location.search)}
+        replace
+      />
+    );
   }
 
   if (admin && !isAdmin(user.role)) {

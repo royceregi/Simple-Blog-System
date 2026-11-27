@@ -132,10 +132,57 @@ class AdminModerationTest extends TestCase
             ->assertStatus(422);
     }
 
-    private function actingAsApi(User $user)
+    public function test_admin_cannot_see_another_users_unpublished_post_in_moderation_dashboard(): void
     {
-        Sanctum::actingAs($user);
+        $admin = User::factory()->admin()->create();
+        $author = User::factory()->create();
 
-        return $this;
+        $published = Post::factory()->published()->create([
+            'user_id' => $author->id,
+            'category_id' => $this->category->id,
+        ]);
+        $unpublished = Post::factory()->draft()->create([
+            'user_id' => $author->id,
+            'category_id' => $this->category->id,
+        ]);
+
+        $response = $this->actingAsApi($admin)->getJson('/api/admin/posts');
+
+        $response->assertOk();
+        $ids = collect($response->json())->pluck('id')->all();
+        $this->assertContains($published->id, $ids);
+        $this->assertNotContains($unpublished->id, $ids);
+    }
+
+    public function test_admin_can_temp_unpublish_published_post_but_cannot_publish_unpublished_post(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $author = User::factory()->create();
+
+        $post = Post::factory()->published()->create([
+            'user_id' => $author->id,
+            'category_id' => $this->category->id,
+        ]);
+
+        // Admin can temporarily unpublish a published post
+        $this->actingAsApi($admin)
+            ->patchJson("/api/posts/{$post->id}", ['status' => Post::STATUS_DRAFT])
+            ->assertOk()
+            ->assertJsonPath('status', Post::STATUS_DRAFT);
+
+        // Once unpublished, admin cannot publish it back
+        $this->actingAsApi($admin)
+            ->patchJson("/api/posts/{$post->id}", ['status' => Post::STATUS_PUBLISHED])
+            ->assertForbidden();
+
+        // Author's own draft cannot be published by admin either
+        $authorDraft = Post::factory()->draft()->create([
+            'user_id' => $author->id,
+            'category_id' => $this->category->id,
+        ]);
+
+        $this->actingAsApi($admin)
+            ->patchJson("/api/posts/{$authorDraft->id}", ['status' => Post::STATUS_PUBLISHED])
+            ->assertForbidden();
     }
 }

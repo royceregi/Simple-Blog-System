@@ -8,7 +8,18 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'status' in error &&
+          (error as { status: unknown }).status === 401
+        ) {
+          return false;
+        }
+
+        return failureCount < 1;
+      },
       staleTime: 60_000,
     },
     mutations: {

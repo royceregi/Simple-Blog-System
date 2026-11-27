@@ -1,6 +1,7 @@
 import { Heart, MessageSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { CoverMedia } from '@/components/cover-media';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -36,21 +37,21 @@ export function PostListCard({ post, className }: PostListCardProps) {
   return (
     <Link
       to={`/posts/${post.id}`}
-      className="group block rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group block rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Card
         className={cn(
-          'h-full overflow-hidden border-border/70 bg-card/90 shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg',
+          'h-full overflow-hidden border-border bg-card shadow-soft transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-muted-foreground/40 group-hover:shadow-lift',
           className
         )}
       >
         <div className="aspect-[16/9] w-full overflow-hidden bg-muted/40">
           {post.featuredImageUrl ? (
-            <img
+            <CoverMedia
               src={post.featuredImageUrl}
               alt=""
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              loading="lazy"
+              variant="card"
+              className="transition-transform duration-300 group-hover:scale-[1.02]"
             />
           ) : (
             <div className="flex h-full w-full items-end bg-gradient-to-br from-primary/20 via-muted/30 to-background p-5">
@@ -76,7 +77,7 @@ export function PostListCard({ post, className }: PostListCardProps) {
           <CardDescription>{post.excerpt}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.08em]">
             <p>
               {post.author} · {post.readTime}
             </p>

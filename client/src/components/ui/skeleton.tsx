@@ -8,7 +8,7 @@ function Skeleton({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('animate-pulse rounded-2xl bg-muted/80', className)}
+      className={cn('animate-pulse rounded-[8px] bg-muted', className)}
       {...props}
     />
   );

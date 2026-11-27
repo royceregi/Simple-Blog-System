@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Models\PostEditHistory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -13,6 +14,15 @@ use OpenApi\Attributes as OA;
 class PostController extends Controller
 {
     private const POST_RELATIONS = ['user', 'category', 'tags', 'comments', 'likes'];
+
+    private const DETAIL_RELATIONS = [
+        'user',
+        'category',
+        'tags',
+        'comments',
+        'likes',
+        'editHistories.user',
+    ];
 
     #[OA\Get(
         path: '/api/posts',
@@ -31,16 +41,31 @@ class PostController extends Controller
         $query = $this->postQuery();
 
         if ($this->usesPublicScope($request)) {
-            return $query->published()->latest()->get();
+            $query->published();
+        } else {
+            Gate::authorize('viewAny', Post::class);
+
+            if ($request->boolean('mine') || ! $request->user()->isAdmin()) {
+                $query->ownedBy($request->user()->id);
+            } else {
+                $userId = $request->user()->id;
+                $query->where(function (Builder $sub) use ($userId): void {
+                    $sub->where('status', Post::STATUS_PUBLISHED)
+                        ->orWhere('user_id', $userId);
+                });
+            }
         }
 
-        Gate::authorize('viewAny', Post::class);
+        $this->applyIndexFilters($request, $query);
+        $this->applyIndexSort($request, $query);
 
-        if ($request->boolean('mine') || ! $request->user()->isAdmin()) {
-            $query->ownedBy($request->user()->id);
+        if ($request->filled('per_page')) {
+            $perPage = max(1, min(50, $request->integer('per_page', 12)));
+
+            return $query->paginate($perPage);
         }
 
-        return $query->latest()->get();
+        return $query->get();
     }
 
     #[OA\Get(
@@ -69,13 +94,19 @@ class PostController extends Controller
         Gate::authorize('create', Post::class);
 
         [$validated, $tagIds] = $this->validatedPostPayload($request, isUpdate: false);
+        $validated['status'] = $validated['status'] ?? Post::STATUS_DRAFT;
 
         $post = new Post($validated);
         $post->user_id = $request->user()->id;
         $post->save();
         $post->tags()->sync($tagIds ?? []);
 
-        return $post->load(self::POST_RELATIONS);
+        $historySummary = $post->status === Post::STATUS_PUBLISHED
+            ? 'Created and published the article'
+            : 'Created the article as a draft';
+        $this->recordEditHistory($post, $request->user()->id, $historySummary);
+
+        return response()->json($post->load(self::DETAIL_RELATIONS), 201);
     }
 
     #[OA\Get(path: '/api/posts/{post}', summary: 'Get a post', tags: ['Posts'], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Post record'), new OA\Response(response: 403, description: 'Authenticated non-owner blocked from draft'), new OA\Response(response: 404, description: 'Draft post hidden from anonymous callers')])]
@@ -83,7 +114,7 @@ class PostController extends Controller
     {
         $this->ensurePostIsVisible($request, $post);
 
-        return $post->load(self::POST_RELATIONS);
+        return $post->load(self::DETAIL_RELATIONS);
     }
 
     #[OA\Get(path: '/api/posts/{post}/comments', summary: 'List comments for a post', tags: ['Posts'], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Comments for a visible post'), new OA\Response(response: 403, description: 'Authenticated non-owner blocked from draft'), new OA\Response(response: 404, description: 'Post is not publicly visible')])]
@@ -108,7 +139,19 @@ class PostController extends Controller
     {
         Gate::authorize('update', $post);
 
+        $isOwner = $request->user()->id === $post->user_id;
+        if (! $isOwner && $post->status !== Post::STATUS_PUBLISHED) {
+            abort(403, 'Administrators cannot publish or modify another user\'s unpublished post.');
+        }
+
         [$validated, $tagIds] = $this->validatedPostPayload($request, isUpdate: true);
+
+        if (! $isOwner && array_key_exists('status', $validated) && $validated['status'] === Post::STATUS_PUBLISHED) {
+            abort(403, 'Administrators cannot publish another user\'s post.');
+        }
+
+        $previousTagIds = $post->tags()->pluck('tags.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $summary = $this->buildUpdateSummary($post, $validated, $tagIds, $previousTagIds);
 
         $post->update($validated);
 
@@ -116,7 +159,11 @@ class PostController extends Controller
             $post->tags()->sync($tagIds);
         }
 
-        return $post->load(self::POST_RELATIONS);
+        if ($summary !== null) {
+            $this->recordEditHistory($post, $request->user()->id, $summary);
+        }
+
+        return $post->load(self::DETAIL_RELATIONS);
     }
 
     #[OA\Delete(path: '/api/posts/{post}', summary: 'Delete a post', tags: ['Posts'], security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 204, description: 'Post deleted')])]
@@ -139,7 +186,7 @@ class PostController extends Controller
             'content' => $isUpdate ? 'sometimes|string' : 'required|string',
             'status' => 'sometimes|in:draft,published',
             'category_id' => $isUpdate ? 'sometimes|exists:categories,id' : 'required|exists:categories,id',
-            'featured_image_url' => 'sometimes|nullable|string|max:2048',
+            'featured_image_url' => 'sometimes|nullable|url|max:2048',
             'read_time_minutes' => 'sometimes|integer|min:1',
             'tag_ids' => 'sometimes|array',
             'tag_ids.*' => 'integer|distinct|exists:tags,id',
@@ -156,6 +203,43 @@ class PostController extends Controller
     private function postQuery(): Builder
     {
         return Post::with(self::POST_RELATIONS);
+    }
+
+    private function applyIndexFilters(Request $request, Builder $query): void
+    {
+        if ($request->filled('q')) {
+            $term = '%'.mb_strtolower(trim((string) $request->query('q'))).'%';
+            $query->where(function (Builder $sub) use ($term): void {
+                $sub->whereRaw('LOWER(title) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(content) LIKE ?', [$term]);
+            });
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->integer('category_id'));
+        } elseif ($request->filled('category')) {
+            $categoryName = trim((string) $request->query('category'));
+            $query->whereHas('category', fn (Builder $q) => $q->where('name', $categoryName));
+        }
+
+        if ($request->filled('tag')) {
+            $tagName = trim((string) $request->query('tag'));
+            $query->whereHas('tags', fn (Builder $q) => $q->where('name', $tagName));
+        }
+    }
+
+    private function applyIndexSort(Request $request, Builder $query): void
+    {
+        $sort = (string) $request->query('sort', 'newest');
+
+        match ($sort) {
+            'oldest' => $query->oldest(),
+            'title' => $query->orderBy('title'),
+            'curated' => $query->withCount(['likes', 'comments'])
+                ->orderByRaw('(likes_count + comments_count) DESC')
+                ->latest(),
+            default => $query->latest(),
+        };
     }
 
     private function usesPublicScope(Request $request): bool
@@ -182,5 +266,65 @@ class PostController extends Controller
         if (! $user->can('view', $post)) {
             abort(403);
         }
+    }
+
+    private function recordEditHistory(Post $post, int $userId, string $summary): void
+    {
+        PostEditHistory::create([
+            'post_id' => $post->id,
+            'user_id' => $userId,
+            'summary' => $summary,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @param  list<int>|null  $tagIds
+     * @param  list<int>  $previousTagIds
+     */
+    private function buildUpdateSummary(Post $post, array $validated, ?array $tagIds, array $previousTagIds): ?string
+    {
+        $parts = [];
+
+        if (array_key_exists('status', $validated) && $validated['status'] !== $post->status) {
+            $parts[] = $validated['status'] === Post::STATUS_PUBLISHED
+                ? 'Published the article'
+                : 'Moved the article back to draft';
+        }
+
+        if (array_key_exists('title', $validated) && $validated['title'] !== $post->title) {
+            $parts[] = 'Updated the title';
+        }
+
+        if (array_key_exists('content', $validated) && $validated['content'] !== $post->content) {
+            $parts[] = 'Edited the content';
+        }
+
+        if (array_key_exists('category_id', $validated) && (int) $validated['category_id'] !== (int) $post->category_id) {
+            $parts[] = 'Changed the category';
+        }
+
+        if (array_key_exists('featured_image_url', $validated) && $validated['featured_image_url'] !== $post->featured_image_url) {
+            $parts[] = 'Updated the cover image';
+        }
+
+        if ($tagIds !== null) {
+            $nextTagIds = collect($tagIds)->map(fn ($id) => (int) $id)->sort()->values()->all();
+            if ($nextTagIds !== $previousTagIds) {
+                $parts[] = 'Updated the tags';
+            }
+        }
+
+        if ($parts === []) {
+            return null;
+        }
+
+        if (count($parts) === 1) {
+            return $parts[0];
+        }
+
+        $last = array_pop($parts);
+
+        return implode(', ', $parts).' and '.lcfirst($last);
     }
 }

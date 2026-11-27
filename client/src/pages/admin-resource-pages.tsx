@@ -149,7 +149,7 @@ function FeedbackBanner({ message }: { message: FeedbackMessage }) {
 
   return (
     <div
-      className={`flex items-center gap-3 rounded-3xl border px-5 py-4 text-sm ${styles.wrapper}`}
+      className={`flex items-center gap-3 rounded-[12px] border px-5 py-4 text-sm ${styles.wrapper}`}
     >
       <Icon className={`h-4 w-4 shrink-0 ${styles.icon}`} />
       <div className="space-y-1">
@@ -231,7 +231,7 @@ function DeleteConfirmationDialog({
       <div
         aria-labelledby="delete-dialog-title"
         aria-modal="true"
-        className="relative z-10 w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-soft"
+        className="relative z-10 w-full max-w-lg rounded-[12px] border border-border bg-card p-6 shadow-soft"
         role="dialog"
       >
         <div className="space-y-3">
@@ -437,11 +437,11 @@ function ResourceListShell({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <Filter className="h-4 w-4 text-primary" />
               Search and filter controls are wired to the live rows.
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <CheckCircle2 className="h-4 w-4 text-primary" />
               Success and error states are surfaced inline.
             </div>
@@ -485,7 +485,7 @@ function ResourceListShell({
               />
             </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-background px-4 py-2.5">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-background px-4 py-2.5">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <select
                 className="w-full bg-transparent text-sm outline-none"
@@ -503,12 +503,12 @@ function ResourceListShell({
           </div>
 
           {loading ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               Loading {entityLabel.toLowerCase()} from the API...
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-3xl border border-border bg-background">
+          <div className="overflow-x-auto rounded-[12px] border border-border bg-background">
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
@@ -571,7 +571,7 @@ function ResourceListShell({
           </div>
 
           {visibleRows.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               No {entityLabel.toLowerCase()} match the current search.
             </div>
           ) : null}
@@ -734,11 +734,11 @@ function ResourceFormShell({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <Save className="h-4 w-4 text-primary" />
               Validation happens before the mutation is sent.
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <CheckCircle2 className="h-4 w-4 text-primary" />
               Success returns to the list with inline feedback.
             </div>
@@ -768,7 +768,7 @@ function ResourceFormShell({
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               Loading form data...
             </div>
           ) : (

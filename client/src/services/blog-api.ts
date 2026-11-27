@@ -5,6 +5,7 @@ export interface ApiUser {
   name: string;
   email?: string;
   role?: string;
+  readme?: string | null;
   is_restricted?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -27,14 +28,16 @@ export interface BlogUserProfile {
   name: string;
   email?: string;
   role?: string;
+  readme?: string | null;
   createdAt: string;
   postsCount: number;
   posts: BlogPostSummary[];
 }
 
 export interface UpdateUserProfileInput {
-  name: string;
-  email: string;
+  name?: string;
+  email?: string;
+  readme?: string | null;
   password?: string;
   password_confirmation?: string;
 }
@@ -100,7 +103,8 @@ export interface UpdateLikeInput {
 export interface CreatePostInput {
   title: string;
   content: string;
-  status: 'draft' | 'published';
+  /** Always saved as draft by the API; optional for callers. */
+  status?: 'draft' | 'published';
   category_id: number;
   tag_ids?: number[];
   featured_image_url?: string | null;
@@ -137,6 +141,15 @@ export interface BlogLikeSummary {
   description: string;
 }
 
+export interface ApiPostEditHistory {
+  id: number;
+  post_id: number;
+  user_id: number;
+  summary: string;
+  created_at?: string;
+  user?: ApiUser;
+}
+
 export interface ApiPost {
   id: number;
   title: string;
@@ -153,6 +166,15 @@ export interface ApiPost {
   tags?: ApiTag[];
   comments?: ApiComment[];
   likes?: ApiLike[];
+  edit_histories?: ApiPostEditHistory[];
+}
+
+export interface BlogPostEditHistory {
+  id: number;
+  summary: string;
+  editorName: string;
+  editorId: number;
+  createdAt: string;
 }
 
 export interface BlogPostSummary {
@@ -177,6 +199,7 @@ export interface BlogPostDetail extends BlogPostSummary {
   categoryId?: number;
   userId?: number;
   tagIds: number[];
+  editHistory: BlogPostEditHistory[];
 }
 
 export interface BlogCategorySummary {
@@ -255,6 +278,7 @@ function mapUserProfile(user: ApiUser): BlogUserProfile {
     name: user.name,
     email: user.email,
     role: user.role,
+    readme: user.readme ?? null,
     createdAt: user.created_at ?? new Date().toISOString(),
     postsCount: user.posts_count ?? user.posts?.length ?? 0,
     posts: (user.posts ?? []).map(mapPost),
@@ -275,6 +299,13 @@ function mapDetail(post: ApiPost): BlogPostDetail {
     categoryId: post.category_id,
     userId: post.user_id,
     tagIds: (post.tags ?? []).map((tag) => tag.id),
+    editHistory: (post.edit_histories ?? []).map((entry) => ({
+      id: entry.id,
+      summary: entry.summary,
+      editorName: entry.user?.name ?? 'Editor',
+      editorId: entry.user_id,
+      createdAt: entry.created_at ?? new Date().toISOString(),
+    })),
   };
 }
 
@@ -326,7 +357,10 @@ export const blogApi = {
     return posts.slice(0, 3).map(mapPost);
   },
   getPublicPost: async (identifier: string | number) => {
-    const post = await publicRequest<ApiPost>(`/posts/${identifier}`);
+    // Optional auth so owners/admins can open their own drafts.
+    const post = await request<ApiPost>(`/posts/${identifier}`, {
+      auth: 'optional',
+    });
 
     return mapDetail(post);
   },
@@ -341,11 +375,17 @@ export const blogApi = {
     identifier: string | number,
     input: UpdateUserProfileInput
   ) => {
-    const body: UpdateUserProfileInput = {
-      name: input.name,
-      email: input.email,
-    };
+    const body: UpdateUserProfileInput = {};
 
+    if (input.name !== undefined) {
+      body.name = input.name;
+    }
+    if (input.email !== undefined) {
+      body.email = input.email;
+    }
+    if (input.readme !== undefined) {
+      body.readme = input.readme;
+    }
     if (input.password) {
       body.password = input.password;
       body.password_confirmation = input.password_confirmation;
@@ -360,8 +400,9 @@ export const blogApi = {
     return mapUserProfile(user);
   },
   getPostComments: async (identifier: string | number) => {
-    const comments = await publicRequest<ApiComment[]>(
-      `/posts/${identifier}/comments`
+    const comments = await request<ApiComment[]>(
+      `/posts/${identifier}/comments`,
+      { auth: 'optional' }
     );
 
     return comments.map(mapComment);
@@ -379,21 +420,22 @@ export const blogApi = {
     return request<ApiPost[]>('/posts');
   },
   getMyPostRecords: async () => {
-    return request<ApiPost[]>('/me/posts');
+    return request<ApiPost[]>('/me/posts', { auth: 'required' });
   },
   getAdminPostRecords: async () => {
-    return request<ApiPost[]>('/admin/posts');
+    return request<ApiPost[]>('/admin/posts', { auth: 'required' });
   },
   getAdminCommentRecords: async () => {
-    return request<ApiComment[]>('/admin/comments');
+    return request<ApiComment[]>('/admin/comments', { auth: 'required' });
   },
   deleteAdminComment: async (identifier: string | number) => {
     return request<void>(`/admin/comments/${identifier}`, {
       method: 'DELETE',
+      auth: 'required',
     });
   },
   getAdminUsers: async () => {
-    return request<AdminUserRecord[]>('/admin/users');
+    return request<AdminUserRecord[]>('/admin/users', { auth: 'required' });
   },
   restrictAdminUser: async (
     identifier: string | number,
@@ -402,6 +444,7 @@ export const blogApi = {
     return request<AdminUserRecord>(`/admin/users/${identifier}/restrict`, {
       method: 'PATCH',
       body: { is_restricted: isRestricted },
+      auth: 'required',
     });
   },
   getPosts: async () => {

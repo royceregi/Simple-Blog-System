@@ -132,7 +132,7 @@ class OwnershipAuthorizationTest extends TestCase
             ->assertJsonPath('status', Post::STATUS_DRAFT);
     }
 
-    public function test_admin_can_view_any_draft_post(): void
+    public function test_admin_cannot_view_another_users_draft_post(): void
     {
         $owner = User::factory()->create();
         $admin = User::factory()->admin()->create();
@@ -143,8 +143,7 @@ class OwnershipAuthorizationTest extends TestCase
 
         $this->actingAsApi($admin)
             ->getJson("/api/posts/{$draft->id}")
-            ->assertOk()
-            ->assertJsonPath('id', $draft->id);
+            ->assertForbidden();
     }
 
     public function test_anonymous_user_can_view_published_post(): void
@@ -280,22 +279,17 @@ class OwnershipAuthorizationTest extends TestCase
         $this->assertDatabaseHas('likes', ['id' => $like->id]);
     }
 
-    public function test_moderator_cannot_delete_another_users_post(): void
+    public function test_user_cannot_delete_another_users_post(): void
     {
         $owner = User::factory()->create();
-        $moderator = User::factory()->moderator()->create();
+        $otherUser = User::factory()->create();
         $post = Post::factory()->published()->create([
             'user_id' => $owner->id,
             'category_id' => $this->category->id,
         ]);
 
-        $this->actingAsApi($moderator)
+        $this->actingAsApi($otherUser)
             ->deleteJson("/api/posts/{$post->id}")
             ->assertForbidden();
-    }
-
-    private function actingAsApi(User $user)
-    {
-        return $this->withToken($user->createToken('api-token')->plainTextToken);
     }
 }

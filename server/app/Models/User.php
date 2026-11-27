@@ -30,13 +30,10 @@ class User extends Authenticatable
 
     public const ROLE_ADMIN = 'admin';
 
-    public const ROLE_MODERATOR = 'moderator';
-
     public const ROLE_USER = 'user';
 
     public const ROLES = [
         self::ROLE_ADMIN,
-        self::ROLE_MODERATOR,
         self::ROLE_USER,
     ];
 
@@ -50,6 +47,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'readme',
         'is_restricted',
     ];
 
@@ -87,22 +85,17 @@ class User extends Authenticatable
         return (bool) $this->is_restricted;
     }
 
-    public function isModerator(): bool
-    {
-        return $this->role === self::ROLE_MODERATOR;
-    }
-
     public function isUser(): bool
     {
         return $this->role === self::ROLE_USER;
     }
 
     /**
-     * Admin or moderator — elevated staff powers.
+     * Admin — complete website management.
      */
     public function isStaff(): bool
     {
-        return $this->isAdmin() || $this->isModerator();
+        return $this->isAdmin();
     }
 
     public function hasRole(string $role): bool

@@ -30,6 +30,7 @@ export const authApi = {
     return request<AuthResponse>('/auth/login', {
       method: 'POST',
       body: input,
+      auth: 'none',
     });
   },
 
@@ -37,12 +38,14 @@ export const authApi = {
     return request<AuthResponse>('/auth/register', {
       method: 'POST',
       body: input,
+      auth: 'none',
     });
   },
 
   logout() {
     return request<{ message: string }>('/auth/logout', {
       method: 'POST',
+      auth: 'required',
     });
   },
 };

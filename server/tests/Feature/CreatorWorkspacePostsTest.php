@@ -73,13 +73,17 @@ class CreatorWorkspacePostsTest extends TestCase
         $response->assertJsonPath('0.user_id', $creator->id);
     }
 
-    public function test_admin_index_without_mine_returns_all_posts(): void
+    public function test_admin_index_without_mine_excludes_other_users_drafts(): void
     {
         $admin = User::factory()->admin()->create();
         $creator = User::factory()->create();
 
-        Post::factory()->published()->create([
+        $adminPublished = Post::factory()->published()->create([
             'user_id' => $admin->id,
+            'category_id' => $this->category->id,
+        ]);
+        $creatorPublished = Post::factory()->published()->create([
+            'user_id' => $creator->id,
             'category_id' => $this->category->id,
         ]);
         Post::factory()->draft()->create([
@@ -87,10 +91,13 @@ class CreatorWorkspacePostsTest extends TestCase
             'category_id' => $this->category->id,
         ]);
 
-        $this->actingAsApi($admin)
+        $response = $this->actingAsApi($admin)
             ->getJson('/api/posts')
             ->assertOk()
             ->assertJsonCount(2);
+
+        $ids = collect($response->json())->pluck('id')->all();
+        $this->assertEqualsCanonicalizing([$adminPublished->id, $creatorPublished->id], $ids);
     }
 
     public function test_mine_query_scopes_admin_to_own_posts(): void
@@ -112,10 +119,5 @@ class CreatorWorkspacePostsTest extends TestCase
         $response->assertOk();
         $response->assertJsonCount(1);
         $response->assertJsonPath('0.id', $mine->id);
-    }
-
-    private function actingAsApi(User $user)
-    {
-        return $this->withToken($user->createToken('api-token')->plainTextToken);
     }
 }

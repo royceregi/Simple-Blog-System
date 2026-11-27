@@ -24,15 +24,6 @@ class BlogDataSeeder extends Seeder
             ]
         );
 
-        $moderator = User::firstOrCreate(
-            ['email' => 'moderator@example.com'],
-            [
-                'name' => 'Moderator',
-                'password' => Hash::make('password'),
-                'role' => 'moderator',
-            ]
-        );
-
         $testUser = User::firstOrCreate(
             ['email' => 'test@example.com'],
             [
@@ -49,7 +40,7 @@ class BlogDataSeeder extends Seeder
             );
         }
 
-        $users = collect([$admin, $moderator, $testUser])->merge($authors);
+        $users = collect([$admin, $testUser])->merge($authors);
 
         $categoryNames = [
             'Technology',
@@ -102,7 +93,7 @@ class BlogDataSeeder extends Seeder
         if ($publishedCount < $publishedTarget) {
             Post::factory($publishedTarget - $publishedCount)
                 ->published()
-                ->recycle($authors->merge([$testUser, $moderator]))
+                ->recycle($authors->merge([$testUser, $admin]))
                 ->recycle($categories)
                 ->create();
         }

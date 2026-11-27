@@ -21,10 +21,16 @@ class AdminModerationController extends Controller
             new OA\Response(response: 403, description: 'Forbidden'),
         ]
     )]
-    public function posts()
+    public function posts(Request $request)
     {
+        $userId = $request->user()->id;
+
         return Post::query()
             ->with(['user', 'category', 'tags', 'comments', 'likes'])
+            ->where(function ($query) use ($userId): void {
+                $query->where('status', Post::STATUS_PUBLISHED)
+                    ->orWhere('user_id', $userId);
+            })
             ->latest()
             ->get();
     }

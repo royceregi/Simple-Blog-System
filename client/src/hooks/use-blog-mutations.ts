@@ -55,6 +55,31 @@ export function useDeletePost() {
   });
 }
 
+export function useSetPostStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      postId,
+      status,
+    }: {
+      postId: number | string;
+      status: 'draft' | 'published';
+    }) => blogApi.updatePost(postId, { status }),
+    onSuccess: async (_data, variables) => {
+      await Promise.all([
+        invalidatePostQueries(queryClient),
+        queryClient.invalidateQueries({
+          queryKey: ['post', variables.postId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['public', 'post', String(variables.postId)],
+        }),
+      ]);
+    },
+  });
+}
+
 export function useCreateComment(postId?: number | string) {
   const queryClient = useQueryClient();
 

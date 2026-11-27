@@ -17,7 +17,9 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
-php artisan db:seed   # optional — includes admin@example.com / password
+php artisan migrate --seed
+php artisan storage:link
+php artisan optimize:clear
 php artisan serve
 ```
 

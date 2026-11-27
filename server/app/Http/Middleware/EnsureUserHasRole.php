@@ -11,7 +11,7 @@ class EnsureUserHasRole
     /**
      * Restrict a route to one or more roles.
      *
-     * Usage: ->middleware('role:admin') or ->middleware('role:admin,moderator')
+     * Usage: ->middleware('role:admin') or ->middleware('role:admin,user')
      *
      * @param  Closure(Request): (Response)  $next
      */

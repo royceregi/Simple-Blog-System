@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { PostListCard } from '@/components/post-list-card';
 import { Badge } from '@/components/ui/badge';
@@ -16,8 +17,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { usePosts } from '@/hooks/use-blog-queries';
 
 export function SearchResultsPage() {
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const queryParam = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(queryParam);
+  const [lastQueryParam, setLastQueryParam] = useState(queryParam);
   const { data: posts = [], isLoading, isError } = usePosts();
+
+  if (queryParam !== lastQueryParam) {
+    setLastQueryParam(queryParam);
+    setQuery(queryParam);
+  }
 
   const categoryFilters = useMemo(() => {
     return ['All', ...new Set(posts.map((post) => post.category))].sort();
@@ -59,10 +68,10 @@ export function SearchResultsPage() {
 
       <Card className="border-border/70 bg-card/90 shadow-soft">
         <CardContent className="space-y-4 p-6">
-          <div className="relative max-w-2xl">
+          <div className="relative w-full">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              className="pl-11"
+              className="w-full pl-11"
               placeholder="Search Loreva"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -92,8 +101,8 @@ export function SearchResultsPage() {
             >
               <Skeleton className="aspect-[16/9] w-full rounded-none" />
               <CardHeader className="space-y-3">
-                <Skeleton className="h-8 w-4/5 rounded-2xl" />
-                <Skeleton className="h-16 w-full rounded-2xl" />
+                <Skeleton className="h-8 w-4/5 rounded-[12px]" />
+                <Skeleton className="h-16 w-full rounded-[12px]" />
               </CardHeader>
             </Card>
           ))

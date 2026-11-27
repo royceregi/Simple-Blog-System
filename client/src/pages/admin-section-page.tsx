@@ -93,11 +93,11 @@ export function AdminSectionPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <Filter className="h-4 w-4 text-primary" />
               Search and filter controls are built into the shell.
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-3">
               <Table2 className="h-4 w-4 text-primary" />
               Table-style rows are ready for API data.
             </div>
@@ -127,7 +127,7 @@ export function AdminSectionPage({
             />
           </div>
 
-          <div className="overflow-x-auto rounded-3xl border border-border bg-background">
+          <div className="overflow-x-auto rounded-[12px] border border-border bg-background">
             <table className="min-w-full divide-y divide-border text-left text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
@@ -175,7 +175,7 @@ export function AdminSectionPage({
           </div>
 
           {visibleRows.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            <div className="rounded-[12px] border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               No {entityLabel.toLowerCase()} match the current search.
             </div>
           ) : null}
@@ -194,7 +194,7 @@ export function AdminSectionPage({
           {visibleRows.map((row) => (
             <div
               key={row.name}
-              className="flex flex-col gap-3 rounded-3xl border border-border bg-muted/40 px-4 py-4 md:flex-row md:items-center md:justify-between"
+              className="flex flex-col gap-3 rounded-[12px] border border-border bg-muted/40 px-4 py-4 md:flex-row md:items-center md:justify-between"
             >
               <div>
                 <p className="font-medium text-foreground">{row.name}</p>
