@@ -3,9 +3,14 @@ import { publicRequest, request } from '@/services/http';
 export interface ApiUser {
   id: number;
   name: string;
+  username?: string | null;
   email?: string;
   role?: string;
   readme?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  location?: string | null;
   is_restricted?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -26,9 +31,14 @@ export interface AdminUserRecord {
 export interface BlogUserProfile {
   id: number;
   name: string;
+  username?: string | null;
   email?: string;
   role?: string;
   readme?: string | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  location?: string | null;
   createdAt: string;
   postsCount: number;
   posts: BlogPostSummary[];
@@ -36,10 +46,33 @@ export interface BlogUserProfile {
 
 export interface UpdateUserProfileInput {
   name?: string;
+  username?: string | null;
   email?: string;
   readme?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  location?: string | null;
   password?: string;
   password_confirmation?: string;
+}
+
+export interface ApiReport {
+  id: number;
+  user_id: number;
+  post_id: number;
+  reason: string;
+  status: 'open' | 'resolved' | 'dismissed' | string;
+  created_at?: string;
+  user?: { id: number; name: string; email?: string };
+  post?: { id: number; title: string; status?: string; user_id?: number };
+}
+
+export interface SystemSettings {
+  site_name: string;
+  site_tagline: string;
+  allow_registration: string;
+  default_comments_enabled: string;
 }
 
 export interface ApiCategory {
@@ -81,6 +114,7 @@ export type UpdateTagInput = CreateTagInput;
 export interface CreateCommentInput {
   content: string;
   post_id: number;
+  parent_id?: number | null;
   /** @deprecated Ignored by API — ownership comes from the auth token. */
   user_id?: number;
 }
@@ -276,9 +310,14 @@ function mapUserProfile(user: ApiUser): BlogUserProfile {
   return {
     id: user.id,
     name: user.name,
+    username: user.username ?? null,
     email: user.email,
     role: user.role,
     readme: user.readme ?? null,
+    avatarUrl: user.avatar_url ?? null,
+    bio: user.bio ?? null,
+    website: user.website ?? null,
+    location: user.location ?? null,
     createdAt: user.created_at ?? new Date().toISOString(),
     postsCount: user.posts_count ?? user.posts?.length ?? 0,
     posts: (user.posts ?? []).map(mapPost),
@@ -380,11 +419,26 @@ export const blogApi = {
     if (input.name !== undefined) {
       body.name = input.name;
     }
+    if (input.username !== undefined) {
+      body.username = input.username;
+    }
     if (input.email !== undefined) {
       body.email = input.email;
     }
     if (input.readme !== undefined) {
       body.readme = input.readme;
+    }
+    if (input.avatar_url !== undefined) {
+      body.avatar_url = input.avatar_url;
+    }
+    if (input.bio !== undefined) {
+      body.bio = input.bio;
+    }
+    if (input.website !== undefined) {
+      body.website = input.website;
+    }
+    if (input.location !== undefined) {
+      body.location = input.location;
     }
     if (input.password) {
       body.password = input.password;
@@ -575,8 +629,15 @@ export const blogApi = {
       body: {
         content: input.content,
         post_id: input.post_id,
+        ...(input.parent_id ? { parent_id: input.parent_id } : {}),
       },
     });
+  },
+  getMyComments: async () => {
+    return request<Array<ApiComment & { post?: { id: number; title: string; slug?: string; status?: string } }>>(
+      '/me/comments',
+      { auth: 'required' }
+    );
   },
   updateComment: async (
     identifier: string | number,
@@ -630,5 +691,101 @@ export const blogApi = {
   },
   getFeed: async (): Promise<BlogFeedResponse> => {
     return blogApi.getPublicFeed();
+  },
+  deleteUserAccount: async (userId: number | string) => {
+    return request<void>(`/users/${userId}`, {
+      method: 'DELETE',
+      auth: 'required',
+    });
+  },
+  uploadImage: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<{ path: string; url: string }>('/uploads', {
+      method: 'POST',
+      body: formData,
+      auth: 'required',
+    });
+  },
+  getMyBookmarks: async () => {
+    const posts = await request<ApiPost[]>('/me/bookmarks', { auth: 'required' });
+    return posts.map(mapPost);
+  },
+  addBookmark: async (postId: number) => {
+    return request<{ id: number; post_id: number }>('/bookmarks', {
+      method: 'POST',
+      body: { post_id: postId },
+      auth: 'required',
+    });
+  },
+  removeBookmark: async (postId: number) => {
+    return request<void>(`/bookmarks/${postId}`, {
+      method: 'DELETE',
+      auth: 'required',
+    });
+  },
+  getMyFollows: async () => {
+    return request<Array<{ id: number; following_id: number; following?: ApiUser }>>(
+      '/me/follows',
+      { auth: 'required' }
+    );
+  },
+  followUser: async (userId: number) => {
+    return request<{ id: number; following_id: number }>(`/users/${userId}/follow`, {
+      method: 'POST',
+      auth: 'required',
+    });
+  },
+  unfollowUser: async (userId: number) => {
+    return request<void>(`/users/${userId}/follow`, {
+      method: 'DELETE',
+      auth: 'required',
+    });
+  },
+  createReport: async (postId: number, reason: string) => {
+    return request<ApiReport>('/reports', {
+      method: 'POST',
+      body: { post_id: postId, reason },
+      auth: 'required',
+    });
+  },
+  getAdminReports: async () => {
+    return request<ApiReport[]>('/admin/reports', { auth: 'required' });
+  },
+  updateAdminReport: async (
+    reportId: number,
+    status: 'open' | 'resolved' | 'dismissed'
+  ) => {
+    return request<ApiReport>(`/admin/reports/${reportId}`, {
+      method: 'PATCH',
+      body: { status },
+      auth: 'required',
+    });
+  },
+  getSettings: async () => {
+    return publicRequest<SystemSettings>('/settings');
+  },
+  updateAdminSettings: async (input: {
+    site_name?: string;
+    site_tagline?: string;
+    allow_registration?: boolean;
+    default_comments_enabled?: boolean;
+  }) => {
+    return request<SystemSettings>('/admin/settings', {
+      method: 'PATCH',
+      body: input,
+      auth: 'required',
+    });
+  },
+  submitContact: async (input: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+  }) => {
+    return publicRequest<{ message: string; id: number }>('/contact', {
+      method: 'POST',
+      body: input,
+    });
   },
 };

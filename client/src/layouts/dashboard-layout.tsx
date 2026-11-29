@@ -1,4 +1,6 @@
 import {
+  Bookmark,
+  Flag,
   FolderTree,
   Heart,
   LayoutDashboard,
@@ -6,6 +8,7 @@ import {
   MessageSquare,
   Newspaper,
   PenLine,
+  Settings,
   Shield,
   Tag,
   Users,
@@ -37,6 +40,16 @@ const workspaceLinks = [
     label: 'My posts',
     icon: Newspaper,
   },
+  {
+    to: '/dashboard/bookmarks',
+    label: 'Bookmarks',
+    icon: Bookmark,
+  },
+  {
+    to: '/dashboard/my-comments',
+    label: 'My comments',
+    icon: MessageSquare,
+  },
 ];
 
 const governanceLinks = [
@@ -44,6 +57,11 @@ const governanceLinks = [
     to: '/dashboard/moderation/posts',
     label: 'All posts',
     icon: Shield,
+  },
+  {
+    to: '/dashboard/reports',
+    label: 'Reports',
+    icon: Flag,
   },
   {
     to: '/dashboard/comments',
@@ -69,6 +87,11 @@ const governanceLinks = [
     to: '/dashboard/likes',
     label: 'Likes',
     icon: Heart,
+  },
+  {
+    to: '/dashboard/settings',
+    label: 'Settings',
+    icon: Settings,
   },
 ];
 

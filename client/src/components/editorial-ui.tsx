@@ -128,7 +128,7 @@ export function EditorialPillButton({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-[6px] rounded-full px-4 py-1 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-[6px] rounded-[8px] px-4 py-1 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         pillVariantClasses[variant],
         className
       )}

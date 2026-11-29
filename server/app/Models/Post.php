@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * @method static Post create(array $attributes = [])
@@ -30,6 +31,8 @@ class Post extends Model
 
     public const STATUS_PUBLISHED = 'published';
 
+    public const STATUS_ARCHIVED = 'archived';
+
     /**
      * Average adult reading speed used for estimated read time.
      */
@@ -37,16 +40,25 @@ class Post extends Model
 
     protected $fillable = [
         'title',
+        'slug',
+        'excerpt',
         'content',
         'status',
+        'scheduled_at',
         'category_id',
         'featured_image_url',
         'read_time_minutes',
+        'comments_enabled',
+        'views_count',
     ];
 
     protected static function booted(): void
     {
         static::saving(function (Post $post): void {
+            if (blank($post->slug) || ($post->isDirty('title') && ! $post->isDirty('slug'))) {
+                $post->slug = self::generateUniqueSlug($post->title, $post->id);
+            }
+
             $shouldCompute = $post->read_time_minutes === null
                 || ($post->isDirty('content') && ! $post->isDirty('read_time_minutes'));
 
@@ -56,6 +68,25 @@ class Post extends Model
 
             $post->read_time_minutes = max(1, (int) $post->read_time_minutes);
         });
+    }
+
+    public static function generateUniqueSlug(?string $title, ?int $ignoreId = null): string
+    {
+        $base = Str::slug((string) $title) ?: 'post';
+        $candidate = $base;
+        $counter = 1;
+
+        while (
+            self::query()
+                ->where('slug', $candidate)
+                ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $candidate = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $candidate;
     }
 
     public static function computeReadTimeMinutes(?string $content): int
@@ -72,6 +103,9 @@ class Post extends Model
     {
         return [
             'read_time_minutes' => 'integer',
+            'scheduled_at' => 'datetime',
+            'comments_enabled' => 'boolean',
+            'views_count' => 'integer',
         ];
     }
 

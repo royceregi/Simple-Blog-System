@@ -19,8 +19,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { getApiErrorMessage } from '@/services/http';
 
 const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address.'),
+  login: z.string().min(1, 'Email or username is required.'),
   password: z.string().min(1, 'Password is required.'),
+  rememberMe: z.boolean().optional(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -47,8 +48,9 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
+      login: '',
       password: '',
+      rememberMe: true,
     },
   });
 
@@ -56,7 +58,7 @@ export function LoginPage() {
     setErrorMessage(null);
 
     try {
-      await login(values);
+      await login({ login: values.login, password: values.password });
       navigate(nextPath);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Unable to sign in.'));
@@ -100,31 +102,39 @@ export function LoginPage() {
             ) : null}
 
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="email">
-                Email
+              <label className="text-sm font-medium" htmlFor="login">
+                Email or username
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  id="email"
+                  id="login"
                   className="pl-11"
-                  placeholder="admin@example.com"
-                  type="email"
-                  autoComplete="email"
-                  {...register('email')}
+                  placeholder="admin@example.com or username"
+                  type="text"
+                  autoComplete="username"
+                  {...register('login')}
                 />
               </div>
-              {errors.email ? (
+              {errors.login ? (
                 <p className="text-sm text-destructive">
-                  {errors.email.message}
+                  {errors.login.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="password">
-                Password
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-sm font-medium" htmlFor="password">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -142,6 +152,15 @@ export function LoginPage() {
                 </p>
               ) : null}
             </div>
+
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border accent-primary"
+                {...register('rememberMe')}
+              />
+              <span>Remember me on this device</span>
+            </label>
 
             <Button className="w-full" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Signing in...' : 'Sign in'}

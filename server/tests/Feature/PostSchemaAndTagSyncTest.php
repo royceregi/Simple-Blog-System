@@ -116,7 +116,7 @@ class PostSchemaAndTagSyncTest extends TestCase
             'title' => 'Bad status',
             'content' => $this->words(20),
             'category_id' => $this->category->id,
-            'status' => 'archived',
+            'status' => 'invalid_status',
         ]);
 
         $response->assertUnprocessable();

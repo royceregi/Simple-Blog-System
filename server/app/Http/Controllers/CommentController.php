@@ -20,7 +20,16 @@ class CommentController extends Controller
         return Comment::with('user', 'post')->get();
     }
 
-    #[OA\Post(path: '/api/comments', summary: 'Create a comment', tags: ['Comments'], security: [['bearerAuth' => []]], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['content', 'post_id'], properties: [new OA\Property(property: 'content', type: 'string', example: 'Great post!'), new OA\Property(property: 'post_id', type: 'integer', example: 1)])), responses: [new OA\Response(response: 201, description: 'Comment created'), new OA\Response(response: 403, description: 'Forbidden'), new OA\Response(response: 422, description: 'Validation error')])]
+    public function mine(Request $request)
+    {
+        return Comment::query()
+            ->where('user_id', $request->user()->id)
+            ->with(['post:id,title,slug,status'])
+            ->latest()
+            ->get();
+    }
+
+    #[OA\Post(path: '/api/comments', summary: 'Create a comment', tags: ['Comments'], security: [['bearerAuth' => []]], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['content', 'post_id'], properties: [new OA\Property(property: 'content', type: 'string', example: 'Great post!'), new OA\Property(property: 'post_id', type: 'integer', example: 1), new OA\Property(property: 'parent_id', type: 'integer', nullable: true)])), responses: [new OA\Response(response: 201, description: 'Comment created'), new OA\Response(response: 403, description: 'Forbidden'), new OA\Response(response: 422, description: 'Validation error')])]
     public function store(Request $request)
     {
         Gate::authorize('create', Comment::class);
@@ -28,6 +37,7 @@ class CommentController extends Controller
         $validated = $request->validate([
             'content' => 'required|string',
             'post_id' => 'required|exists:posts,id',
+            'parent_id' => 'sometimes|nullable|integer|exists:comments,id',
         ]);
 
         $post = Post::query()->findOrFail($validated['post_id']);
@@ -35,6 +45,21 @@ class CommentController extends Controller
             throw ValidationException::withMessages([
                 'post_id' => ['Comments are only allowed on published posts.'],
             ]);
+        }
+
+        if ($post->comments_enabled === false) {
+            throw ValidationException::withMessages([
+                'post_id' => ['Comments are disabled for this post.'],
+            ]);
+        }
+
+        if (! empty($validated['parent_id'])) {
+            $parent = Comment::query()->find($validated['parent_id']);
+            if (! $parent || (int) $parent->post_id !== (int) $post->id) {
+                throw ValidationException::withMessages([
+                    'parent_id' => ['Parent comment must belong to the same post.'],
+                ]);
+            }
         }
 
         $comment = new Comment($validated);

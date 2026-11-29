@@ -3,17 +3,21 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
   CalendarDays,
+  Globe,
   Lock,
   Mail,
+  MapPin,
   Newspaper,
   PenLine,
   Save,
+  Trash2,
+  Upload,
   User,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { MarkdownBody } from '@/components/markdown-body';
@@ -28,6 +32,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/use-auth';
@@ -39,7 +44,15 @@ import { getApiErrorMessage } from '@/services/http';
 const profileSchema = z
   .object({
     name: z.string().min(2, 'Name must be at least 2 characters.'),
+    username: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]*$/, 'Use letters, numbers, underscores, or dashes.')
+      .optional(),
     email: z.string().email('Enter a valid email address.'),
+    bio: z.string().max(500, 'Bio must be 500 characters or fewer.').optional(),
+    website: z.string().url('Enter a valid URL.').or(z.literal('')).optional(),
+    location: z.string().max(120).optional(),
+    avatarUrl: z.string().url('Enter a valid URL.').or(z.literal('')).optional(),
     password: z.string().optional(),
     password_confirmation: z.string().optional(),
   })
@@ -78,13 +91,17 @@ function formatJoinedDate(value: string) {
 }
 
 export function UserProfilePage() {
+  const navigate = useNavigate();
   const { userId = '' } = useParams();
   const queryClient = useQueryClient();
-  const { user: authUser, isAuthenticated, setUser } = useAuth();
+  const { user: authUser, isAuthenticated, setUser, logout } = useAuth();
   const { data: profile, isLoading, isError } = usePublicUser(userId);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isEditingReadme, setIsEditingReadme] = useState(false);
   const [readmeDraft, setReadmeDraft] = useState('');
   const [isSavingReadme, setIsSavingReadme] = useState(false);
@@ -149,12 +166,18 @@ export function UserProfilePage() {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       name: '',
+      username: '',
       email: '',
+      bio: '',
+      website: '',
+      location: '',
+      avatarUrl: '',
       password: '',
       password_confirmation: '',
     },
@@ -167,7 +190,12 @@ export function UserProfilePage() {
 
     reset({
       name: profile.name,
+      username: profile.username ?? '',
       email: profile.email ?? '',
+      bio: profile.bio ?? '',
+      website: profile.website ?? '',
+      location: profile.location ?? '',
+      avatarUrl: profile.avatarUrl ?? '',
       password: '',
       password_confirmation: '',
     });
@@ -185,7 +213,12 @@ export function UserProfilePage() {
     try {
       const updated = await blogApi.updateUserProfile(profile.id, {
         name: values.name,
+        username: values.username?.trim() || null,
         email: values.email,
+        bio: values.bio?.trim() || null,
+        website: values.website?.trim() || null,
+        location: values.location?.trim() || null,
+        avatar_url: values.avatarUrl?.trim() || null,
         ...(values.password
           ? {
               password: values.password,
@@ -201,14 +234,21 @@ export function UserProfilePage() {
         setUser({
           id: updated.id,
           name: updated.name,
+          username: updated.username,
           email: updated.email,
           role: updated.role,
+          avatar_url: updated.avatarUrl,
         });
       }
 
       reset({
         name: updated.name,
+        username: updated.username ?? '',
         email: updated.email ?? '',
+        bio: updated.bio ?? '',
+        website: updated.website ?? '',
+        location: updated.location ?? '',
+        avatarUrl: updated.avatarUrl ?? '',
         password: '',
         password_confirmation: '',
       });
@@ -217,6 +257,38 @@ export function UserProfilePage() {
       setErrorMessage(getApiErrorMessage(error, 'Unable to update profile.'));
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleAvatarUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    setErrorMessage(null);
+    try {
+      const uploaded = await blogApi.uploadImage(file);
+      setValue('avatarUrl', uploaded.url, { shouldDirty: true, shouldValidate: true });
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Unable to upload avatar.'));
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!profile) return;
+    setIsDeletingAccount(true);
+    try {
+      await blogApi.deleteUserAccount(profile.id);
+      await logout();
+      navigate('/', { replace: true });
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Unable to delete account.'));
+      setDeleteDialogOpen(false);
+    } finally {
+      setIsDeletingAccount(false);
     }
   };
 
@@ -270,14 +342,27 @@ export function UserProfilePage() {
     <div className="space-y-8">
       <section className="flex flex-wrap items-center justify-between gap-6 rounded-[12px] bg-[#F8F3EA] p-6 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] sm:p-10 dark:border dark:border-white/[0.06] dark:bg-[#181715]">
         <div className="flex flex-1 items-center gap-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#1E3A2F] font-mono text-lg font-semibold text-white sm:h-20 sm:w-20">
-            {initials || 'AU'}
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1E3A2F] font-mono text-lg font-semibold text-white sm:h-20 sm:w-20">
+            {profile.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={profile.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              initials || 'AU'
+            )}
           </div>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="soft" className="w-fit">
                 {isOwnProfile ? 'Your profile' : 'Author profile'}
               </Badge>
+              {profile.username ? (
+                <Badge variant="outline" className="font-mono">
+                  @{profile.username}
+                </Badge>
+              ) : null}
               {profile.role ? (
                 <Badge variant="outline" className="capitalize">
                   {profile.role}
@@ -287,6 +372,11 @@ export function UserProfilePage() {
             <h1 className="font-display text-3xl leading-tight text-[#07241A] sm:text-4xl md:text-5xl dark:text-[#F3EFEA]">
               {profile.name}
             </h1>
+            {profile.bio ? (
+              <p className="max-w-2xl text-sm leading-6 text-[#424844] dark:text-[#B4B0A7]">
+                {profile.bio}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-[#424844] dark:text-[#B4B0A7]">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="h-3.5 w-3.5" />
@@ -297,6 +387,23 @@ export function UserProfilePage() {
                 {profile.postsCount}{' '}
                 {profile.postsCount === 1 ? 'published article' : 'published articles'}
               </span>
+              {profile.location ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {profile.location}
+                </span>
+              ) : null}
+              {profile.website ? (
+                <a
+                  href={profile.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  Website
+                </a>
+              ) : null}
             </div>
           </div>
         </div>
@@ -466,6 +573,96 @@ export function UserProfilePage() {
                 <div className="space-y-2">
                   <label
                     className="text-sm font-medium"
+                    htmlFor="profile-username"
+                  >
+                    Username
+                  </label>
+                  <Input
+                    id="profile-username"
+                    placeholder="janedoe"
+                    {...register('username')}
+                  />
+                  {errors.username ? (
+                    <p className="text-sm text-destructive">
+                      {errors.username.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    className="text-sm font-medium"
+                    htmlFor="profile-location"
+                  >
+                    Location
+                  </label>
+                  <Input
+                    id="profile-location"
+                    placeholder="City, Country"
+                    {...register('location')}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    className="text-sm font-medium"
+                    htmlFor="profile-website"
+                  >
+                    Website
+                  </label>
+                  <Input
+                    id="profile-website"
+                    placeholder="https://example.com"
+                    {...register('website')}
+                  />
+                  {errors.website ? (
+                    <p className="text-sm text-destructive">
+                      {errors.website.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    className="text-sm font-medium"
+                    htmlFor="profile-avatar"
+                  >
+                    Avatar URL or upload
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="profile-avatar"
+                      placeholder="https://example.com/avatar.jpg"
+                      {...register('avatarUrl')}
+                    />
+                    <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>{isUploadingAvatar ? '...' : 'Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={isUploadingAvatar}
+                        onChange={handleAvatarUpload}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-sm font-medium" htmlFor="profile-bio">
+                    Short bio
+                  </label>
+                  <Input
+                    id="profile-bio"
+                    placeholder="A short line about what you write and research..."
+                    {...register('bio')}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    className="text-sm font-medium"
                     htmlFor="profile-password"
                   >
                     New password
@@ -514,13 +711,35 @@ export function UserProfilePage() {
                 </div>
               </div>
 
-              <Button type="submit" disabled={isSaving || !isDirty}>
-                {isSaving ? 'Saving...' : 'Save changes'}
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <Button type="submit" disabled={isSaving || !isDirty}>
+                  {isSaving ? 'Saving...' : 'Save changes'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setDeleteDialogOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete account
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Delete your account?"
+        description="This will permanently delete your account, profile, and articles. This action cannot be undone."
+        confirmLabel="Delete account"
+        destructive
+        isPending={isDeletingAccount}
+        onConfirm={handleDeleteAccount}
+        onCancel={() => setDeleteDialogOpen(false)}
+      />
 
       <section className="space-y-4">
         <h2 className="font-display text-2xl">Published posts</h2>

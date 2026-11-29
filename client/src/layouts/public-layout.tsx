@@ -91,6 +91,18 @@ export function PublicLayout() {
                 >
                   Author Studio
                 </Link>
+                <Link
+                  to="/about"
+                  className="w-fit transition-colors hover:text-[#07241A] dark:hover:text-[#F3EFEA]"
+                >
+                  About Us
+                </Link>
+                <Link
+                  to="/contact"
+                  className="w-fit transition-colors hover:text-[#07241A] dark:hover:text-[#F3EFEA]"
+                >
+                  Contact Us
+                </Link>
               </nav>
             </div>
           </div>
@@ -113,7 +125,7 @@ export function PublicLayout() {
         <Button
           asChild
           size="lg"
-          className="fixed bottom-5 right-5 z-50 h-14 gap-2 rounded-full px-5 shadow-modal transition-shadow duration-200 hover:shadow-lift sm:bottom-6 sm:right-6"
+          className="fixed bottom-5 right-5 z-50 h-14 gap-2 rounded-[8px] px-5 shadow-modal transition-shadow duration-200 hover:shadow-lift sm:bottom-6 sm:right-6"
         >
           <Link to="/dashboard/posts/new" aria-label="Write">
             <PenLine className="h-5 w-5" />

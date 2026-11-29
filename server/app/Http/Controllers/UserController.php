@@ -71,13 +71,22 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
+            'username' => 'sometimes|nullable|string|alpha_dash|min:3|max:50|unique:users,username,'.$user->id,
             'email' => 'sometimes|required|email|max:255|unique:users,email,'.$user->id,
             'password' => 'nullable|string|min:6|confirmed',
             'readme' => 'sometimes|nullable|string|max:20000',
+            'avatar_url' => 'sometimes|nullable|url|max:2048',
+            'bio' => 'sometimes|nullable|string|max:500',
+            'website' => 'sometimes|nullable|url|max:255',
+            'location' => 'sometimes|nullable|string|max:120',
         ]);
 
         if (array_key_exists('name', $validated)) {
             $user->name = $validated['name'];
+        }
+
+        if (array_key_exists('username', $validated)) {
+            $user->username = $validated['username'] ? strtolower($validated['username']) : null;
         }
 
         if (array_key_exists('email', $validated)) {
@@ -88,6 +97,22 @@ class UserController extends Controller
             $user->readme = $validated['readme'];
         }
 
+        if (array_key_exists('avatar_url', $validated)) {
+            $user->avatar_url = $validated['avatar_url'];
+        }
+
+        if (array_key_exists('bio', $validated)) {
+            $user->bio = $validated['bio'];
+        }
+
+        if (array_key_exists('website', $validated)) {
+            $user->website = $validated['website'];
+        }
+
+        if (array_key_exists('location', $validated)) {
+            $user->location = $validated['location'];
+        }
+
         if (! empty($validated['password'])) {
             $user->password = $validated['password'];
         }
@@ -95,6 +120,18 @@ class UserController extends Controller
         $user->save();
 
         return $this->profilePayload($request, $user->fresh());
+    }
+
+    public function destroy(Request $request, User $user)
+    {
+        if ($request->user()->id !== $user->id) {
+            abort(403, 'You can only delete your own account.');
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->noContent();
     }
 
     /**
@@ -111,7 +148,12 @@ class UserController extends Controller
         $payload = [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'readme' => $user->readme,
+            'avatar_url' => $user->avatar_url,
+            'bio' => $user->bio,
+            'website' => $user->website,
+            'location' => $user->location,
             'created_at' => $user->created_at,
             'updated_at' => $user->updated_at,
             'posts_count' => $posts->count(),

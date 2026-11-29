@@ -695,7 +695,7 @@ export function PostDetailPage() {
             type="button"
             onClick={() => setDiffLogOpen((open) => !open)}
             aria-expanded={diffLogOpen}
-            className="inline-flex h-5 shrink-0 items-center rounded-full bg-white px-2 py-[2px] font-sans text-[11px] font-medium leading-[14px] tracking-[0.44px] text-[#07241A] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#FEF9F0] dark:bg-[#262422] dark:text-[#F3EFEA] dark:hover:bg-[#302D2A]"
+            className="inline-flex h-5 shrink-0 items-center rounded-[8px] bg-white px-2 py-[2px] font-sans text-[11px] font-medium leading-[14px] tracking-[0.44px] text-[#07241A] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#FEF9F0] dark:bg-[#262422] dark:text-[#F3EFEA] dark:hover:bg-[#302D2A]"
           >
             {diffLogOpen ? 'Close Diff' : 'Diff Log'}
           </button>
@@ -921,10 +921,27 @@ export function PostDetailPage() {
                   {citationCopied ? 'Cited' : 'Cite'}
                 </EditorialPillButton>
 
+                {post.userId ? (
+                  <Link
+                    to={`/users/${post.userId}`}
+                    className="inline-flex items-center justify-center gap-[6px] rounded-[8px] bg-[#07241A] px-4 py-1 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] whitespace-nowrap text-white transition-opacity hover:opacity-90 dark:bg-[#AECEBE] dark:text-[#121110]"
+                  >
+                    Profile
+                  </Link>
+                ) : null}
+
+                <EditorialPillButton
+                  variant={isFollowingAuthor ? 'mint' : 'forest'}
+                  onClick={handleToggleFollow}
+                  aria-pressed={isFollowingAuthor}
+                >
+                  {isFollowingAuthor ? 'Following' : 'Follow'}
+                </EditorialPillButton>
+
                 {canEdit ? (
                   <Link
                     to={`/dashboard/posts/${post.id}/edit`}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#07241A] px-3 py-1 font-sans text-[12px] font-semibold leading-4 text-white transition-opacity hover:opacity-90 dark:bg-[#AECEBE] dark:text-[#121110]"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#07241A] px-3 py-1 font-sans text-[12px] font-semibold leading-4 text-white transition-opacity hover:opacity-90 dark:bg-[#AECEBE] dark:text-[#121110]"
                   >
                     <PenLine className="h-3 w-3" />
                     <span>Edit</span>
@@ -966,67 +983,6 @@ export function PostDetailPage() {
           >
             <MarkdownBody content={post.content} />
           </div>
-
-          <section
-            aria-label="Author biography"
-            className="flex flex-wrap items-center justify-between gap-6 rounded-[12px] bg-[#F8F3EA] p-6 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] sm:p-10 dark:border dark:border-white/[0.06] dark:bg-[#181715]"
-          >
-            <div className="flex flex-1 items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#1E3A2F] font-mono text-base font-semibold text-white">
-                {post.author
-                  .split(' ')
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((part) => part[0]?.toUpperCase() ?? '')
-                  .join('') || 'EV'}
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-mono text-[11px] font-medium uppercase leading-4 tracking-[0.55px] text-[#424844] dark:text-[#B4B0A7]">
-                  WRITTEN BY
-                </span>
-                <h3 className="font-display text-[26px] font-medium leading-[34px] tracking-[-0.13px] text-[#1D1C16] dark:text-[#F3EFEA]">
-                  {post.userId ? (
-                    <Link
-                      to={`/users/${post.userId}`}
-                      className="transition-colors hover:text-[#1E3A2F] dark:hover:text-[#AECEBE]"
-                    >
-                      {post.author}
-                    </Link>
-                  ) : (
-                    post.author
-                  )}
-                </h3>
-                <p className="font-sans text-[13px] font-normal leading-5 text-[#424844] dark:text-[#B4B0A7]">
-                  Senior Fellow &amp; Essayist in {post.category}, exploring
-                  long-form scholarship and archival permanence.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {post.userId ? (
-                <Link
-                  to={`/users/${post.userId}`}
-                  className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] border border-[#EAE5DE] bg-white px-4 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] text-[#1D1C16] transition-colors hover:bg-[#F3EDE4] dark:border-[#262422] dark:bg-[#1E1C19] dark:text-[#F3EFEA] dark:hover:bg-[#262422]"
-                >
-                  Profile
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={handleToggleFollow}
-                aria-pressed={isFollowingAuthor}
-                className={cn(
-                  'inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] px-5 font-sans text-[12px] font-semibold leading-4 tracking-[0.24px] transition-opacity hover:opacity-90',
-                  isFollowingAuthor
-                    ? 'bg-[#CAEADA] text-[#032017] dark:bg-[#27392F] dark:text-[#E8EFEA]'
-                    : 'bg-[#07241A] text-white dark:bg-[#AECEBE] dark:text-[#121110]'
-                )}
-              >
-                {isFollowingAuthor ? 'Following' : 'Follow'}
-              </button>
-            </div>
-          </section>
 
           <section
             ref={commentsSectionRef}
@@ -1111,7 +1067,7 @@ export function PostDetailPage() {
                       type="submit"
                       variant="forest"
                       disabled={isCommenting || !commentText.trim()}
-                      className="h-8 rounded-full px-6"
+                      className="h-8 px-6"
                     >
                       {isCommenting ? 'Publishing...' : 'Publish Reflection'}
                     </EditorialActionButton>

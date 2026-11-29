@@ -31,6 +31,37 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('@/pages/register-page').then((m) => ({ default: m.RegisterPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/forgot-password-page').then((m) => ({
+    default: m.ForgotPasswordPage,
+  }))
+);
+const AboutPage = lazy(() =>
+  import('@/pages/about-page').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('@/pages/contact-page').then((m) => ({ default: m.ContactPage }))
+);
+const MyBookmarksPage = lazy(() =>
+  import('@/pages/user-workspace-pages').then((m) => ({
+    default: m.MyBookmarksPage,
+  }))
+);
+const MyCommentsPage = lazy(() =>
+  import('@/pages/user-workspace-pages').then((m) => ({
+    default: m.MyCommentsPage,
+  }))
+);
+const AdminReportsPage = lazy(() =>
+  import('@/pages/user-workspace-pages').then((m) => ({
+    default: m.AdminReportsPage,
+  }))
+);
+const AdminSettingsPage = lazy(() =>
+  import('@/pages/user-workspace-pages').then((m) => ({
+    default: m.AdminSettingsPage,
+  }))
+);
 const NotFoundPage = lazy(() =>
   import('@/pages/not-found-page').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -129,6 +160,8 @@ const dashboardChildren = [
   { path: 'posts', element: withSuspense(<AdminPostsPage />) },
   { path: 'posts/new', element: withSuspense(<AdminPostFormPage />) },
   { path: 'posts/:postId/edit', element: withSuspense(<AdminPostFormPage />) },
+  { path: 'bookmarks', element: withSuspense(<MyBookmarksPage />) },
+  { path: 'my-comments', element: withSuspense(<MyCommentsPage />) },
   {
     element: <RoleRoute admin fallbackTo="/dashboard" />,
     children: [
@@ -137,6 +170,8 @@ const dashboardChildren = [
         element: withSuspense(<AdminModerationPostsPage />),
       },
       { path: 'users', element: withSuspense(<AdminUsersPage />) },
+      { path: 'reports', element: withSuspense(<AdminReportsPage />) },
+      { path: 'settings', element: withSuspense(<AdminSettingsPage />) },
       { path: 'categories', element: withSuspense(<AdminCategoriesPage />) },
       {
         path: 'categories/new',
@@ -175,8 +210,14 @@ export const appRouter = createBrowserRouter([
         children: [
           { path: 'login', element: withSuspense(<LoginPage />) },
           { path: 'register', element: withSuspense(<RegisterPage />) },
+          {
+            path: 'forgot-password',
+            element: withSuspense(<ForgotPasswordPage />),
+          },
         ],
       },
+      { path: 'about', element: withSuspense(<AboutPage />) },
+      { path: 'contact', element: withSuspense(<ContactPage />) },
       { path: 'home', element: <Navigate to="/" replace /> },
       { path: 'posts', element: withSuspense(<BlogIndexPage />) },
       { path: 'posts/:postId', element: withSuspense(<PostDetailPage />) },

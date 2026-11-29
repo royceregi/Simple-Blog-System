@@ -110,27 +110,34 @@ class PostController extends Controller
     }
 
     #[OA\Get(path: '/api/posts/{post}', summary: 'Get a post', tags: ['Posts'], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Post record'), new OA\Response(response: 403, description: 'Authenticated non-owner blocked from draft'), new OA\Response(response: 404, description: 'Draft post hidden from anonymous callers')])]
-    public function show(Request $request, Post $post)
+    public function show(Request $request, string $post)
     {
-        $this->ensurePostIsVisible($request, $post);
+        $record = $this->resolvePost($post);
+        $this->ensurePostIsVisible($request, $record);
 
-        return $post->load(self::DETAIL_RELATIONS);
+        if ($record->status === Post::STATUS_PUBLISHED) {
+            $record->increment('views_count');
+        }
+
+        return $record->load(self::DETAIL_RELATIONS);
     }
 
     #[OA\Get(path: '/api/posts/{post}/comments', summary: 'List comments for a post', tags: ['Posts'], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Comments for a visible post'), new OA\Response(response: 403, description: 'Authenticated non-owner blocked from draft'), new OA\Response(response: 404, description: 'Post is not publicly visible')])]
-    public function comments(Request $request, Post $post)
+    public function comments(Request $request, string $post)
     {
-        $this->ensurePostIsVisible($request, $post);
+        $record = $this->resolvePost($post);
+        $this->ensurePostIsVisible($request, $record);
 
-        return $post->comments()->with('user')->get();
+        return $record->comments()->with('user')->get();
     }
 
     #[OA\Get(path: '/api/posts/{post}/likes', summary: 'List likes for a post', tags: ['Posts'], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'Likes for a visible post'), new OA\Response(response: 403, description: 'Authenticated non-owner blocked from draft'), new OA\Response(response: 404, description: 'Post is not publicly visible')])]
-    public function likes(Request $request, Post $post)
+    public function likes(Request $request, string $post)
     {
-        $this->ensurePostIsVisible($request, $post);
+        $record = $this->resolvePost($post);
+        $this->ensurePostIsVisible($request, $record);
 
-        return $post->likes()->with('user')->get();
+        return $record->likes()->with('user')->get();
     }
 
     #[OA\Put(path: '/api/posts/{post}', summary: 'Update a post', tags: ['Posts'], security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(properties: [new OA\Property(property: 'title', type: 'string', example: 'Updated title'), new OA\Property(property: 'content', type: 'string', example: 'Updated body'), new OA\Property(property: 'status', type: 'string', enum: ['draft', 'published'], example: 'published'), new OA\Property(property: 'category_id', type: 'integer', example: 2), new OA\Property(property: 'featured_image_url', type: 'string', nullable: true), new OA\Property(property: 'read_time_minutes', type: 'integer'), new OA\Property(property: 'tag_ids', type: 'array', items: new OA\Items(type: 'integer'), example: [1, 2])])), responses: [new OA\Response(response: 200, description: 'Post updated'), new OA\Response(response: 422, description: 'Validation error')])]
@@ -183,8 +190,11 @@ class PostController extends Controller
     {
         $validated = $request->validate([
             'title' => $isUpdate ? 'sometimes|string|max:255' : 'required|string|max:255',
+            'excerpt' => 'sometimes|nullable|string|max:500',
             'content' => $isUpdate ? 'sometimes|string' : 'required|string',
-            'status' => 'sometimes|in:draft,published',
+            'status' => 'sometimes|in:draft,published,archived',
+            'scheduled_at' => 'sometimes|nullable|date',
+            'comments_enabled' => 'sometimes|boolean',
             'category_id' => $isUpdate ? 'sometimes|exists:categories,id' : 'required|exists:categories,id',
             'featured_image_url' => 'sometimes|nullable|url|max:2048',
             'read_time_minutes' => 'sometimes|integer|min:1',
@@ -235,11 +245,21 @@ class PostController extends Controller
         match ($sort) {
             'oldest' => $query->oldest(),
             'title' => $query->orderBy('title'),
+            'trending' => $query->orderByDesc('views_count')->latest(),
             'curated' => $query->withCount(['likes', 'comments'])
                 ->orderByRaw('(likes_count + comments_count) DESC')
                 ->latest(),
             default => $query->latest(),
         };
+    }
+
+    private function resolvePost(string $identifier): Post
+    {
+        if (ctype_digit($identifier)) {
+            return Post::query()->findOrFail((int) $identifier);
+        }
+
+        return Post::query()->where('slug', $identifier)->firstOrFail();
     }
 
     private function usesPublicScope(Request $request): bool
